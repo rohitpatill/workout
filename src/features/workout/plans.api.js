@@ -1,0 +1,69 @@
+// The signed-in user's saved plans (table plans). The active plan is also kept on the
+// device so the app still opens at the gym with no signal.
+import { cloud, cloudEnabled, callFunction } from '../../shared/cloud.js';
+import { DEFAULT_PLAN } from './default-plan.js';
+import { setCurrentPlan } from './plan.js';
+
+// undefined = not loaded yet; otherwise the list of the user's plans (without their data)
+let list;
+let unavailable = false;
+
+const cacheKey = (userId) => `forge.plan.${userId}`;
+const readCache = (userId) => {
+  try {
+    return JSON.parse(localStorage.getItem(cacheKey(userId)) ?? 'null');
+  } catch {
+    return null;
+  }
+};
+const writeCache = (userId, plan) => {
+  try {
+    if (plan) localStorage.setItem(cacheKey(userId), JSON.stringify(plan));
+    else localStorage.removeItem(cacheKey(userId));
+  } catch {
+    /* storage unavailable */
+  }
+};
+
+/** 'off' (no accounts: built-in plan) | 'unknown' (not loaded) | 'ready' */
+export const plansState = () => (!cloudEnabled ? 'off' : list === undefined && !unavailable ? 'unknown' : 'ready');
+export const savedPlans = () => list ?? [];
+export const activePlanInfo = () => savedPlans().find((p) => p.is_active) ?? null;
+
+/** Without accounts the app always shows the built-in plan. */
+export function useBuiltInPlan() {
+  setCurrentPlan(DEFAULT_PLAN);
+}
+
+export async function loadPlans(userId) {
+  const { data, error } = await cloud.from('plans').select('id, name, source, is_active, data, updated_at').eq('user_id', userId).order('created_at');
+  unavailable = !!error;
+  if (error) {
+    // Offline or the server is unreachable: fall back to the copy kept on this device.
+    setCurrentPlan(readCache(userId)?.data ?? null);
+    return;
+  }
+  const active = data.find((p) => p.is_active) ?? null;
+  list = data.map(({ data: _data, ...info }) => info);
+  writeCache(userId, active);
+  setCurrentPlan(active?.data ?? null);
+}
+
+export function clearPlans() {
+  list = undefined;
+  unavailable = false;
+  setCurrentPlan(null);
+}
+
+export async function createPlan(userId, { name, source, data, activate = false }) {
+  const { data: row, error } = await cloud.from('plans').insert({ user_id: userId, name, source, data }).select('id').single();
+  if (error) throw new Error(error.message);
+  if (activate) await callFunction('activate_plan', { p_plan: row.id });
+  await loadPlans(userId);
+  return row.id;
+}
+
+export async function activatePlan(userId, planId) {
+  await callFunction('activate_plan', { p_plan: planId });
+  await loadPlans(userId);
+}

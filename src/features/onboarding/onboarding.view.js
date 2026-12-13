@@ -2,7 +2,7 @@
 // used to edit the answers later (#/profile).
 import { user } from '../auth/auth.js';
 import { ICON, esc } from '../../shared/ui.js';
-import { DEFAULTS, HEALTH_FLAGS, INJURY_AREAS, INJURY_SIDES, INJURY_STATUS, STEPS } from './questions.js';
+import { DEFAULTS, FOODS_TO_AVOID, HEALTH_FLAGS, INJURY_AREAS, INJURY_SIDES, INJURY_STATUS, STEPS } from './questions.js';
 import { fitnessProfile, saveFitnessProfile } from './onboarding.api.js';
 
 const label = (options, value) => options.find((o) => o[0] === value)?.[1] ?? '';
@@ -29,12 +29,8 @@ const number = (f, a) => `
     <span class="field"><input type="number" inputmode="decimal" data-input="${f.key}" min="${f.min}" max="${f.max}" step="${f.step}" value="${a[f.key] ?? ''}" /><span>${esc(f.unit)}</span></span>
   </label>`;
 
-const text = (f, a) => `
-  <label class="q"><span class="qlabel">${esc(f.label)}${f.optional ? ' <i>optional</i>' : ''}</span>
-    <textarea data-input="${f.key}" rows="3" maxlength="${f.max}" placeholder="${esc(f.placeholder ?? '')}">${esc(a[f.key] ?? '')}</textarea>
-  </label>`;
-
 const flags = (f, a) => `
+  ${f.label ? `<span class="qlabel">${esc(f.label)}</span>` : ''}${f.hint ? `<p class="small muted">${esc(f.hint)}</p>` : ''}
   <div class="opts">
     ${f.options
       .map(([value, text]) => {
@@ -58,7 +54,7 @@ const injuries = (_f, a) => `
     }).join('')}
   </div>`;
 
-const RENDER = { choice, number, text, flags, injuries };
+const RENDER = { choice, number, flags, injuries };
 
 // ---------- validation and summary ----------
 
@@ -97,7 +93,7 @@ function summary(a) {
     ['Equipment', pick('equipment', 'equipment')],
     ['Injuries', a.injuries.length ? a.injuries.map((i) => `${label(INJURY_AREAS, i.area)}${i.side ? ` (${i.side})` : ''}: ${label(INJURY_STATUS, i.status).toLowerCase()}`).join('; ') : 'None'],
     ['Health', a.health_flags.length ? a.health_flags.map((h) => label(HEALTH_FLAGS, h)).join('; ') : 'Nothing reported'],
-    ['Food', `${pick('diet', 'diet')}${a.food_avoid ? `. Avoids: ${a.food_avoid}` : ''}`],
+    ['Food', `${pick('diet', 'diet')}${a.food_avoid.length ? `. Avoids: ${a.food_avoid.map((x) => label(FOODS_TO_AVOID, x).toLowerCase()).join(', ')}` : ''}`],
   ];
   return `<dl class="summary">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
 }
@@ -142,7 +138,6 @@ export function onboardingView(root, { editing = false, onDone } = {}) {
     if (!key) return;
     const field = STEPS[i].fields.find((f) => f.key === key);
     if (field.type === 'number') a[key] = e.target.value === '' ? null : parseFloat(e.target.value);
-    else a[key] = e.target.value;
   };
 
   root.onclick = async (e) => {

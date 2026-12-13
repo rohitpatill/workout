@@ -1,4 +1,4 @@
-import { DAYS, dayByDow } from '../workout/plan.js';
+import { days, dayByDow, hasPlan } from '../workout/plan.js';
 import { MEALS, TARGETS } from '../diet/diet.js';
 import { dateKey, dayLog, peekDay, doneCount, body, addBody, save } from '../../shared/store.js';
 import { fmtDate, bar, ICON, esc } from '../../shared/ui.js';
@@ -29,14 +29,16 @@ export function todayView(root) {
           ${bar(done, total)}
           <div class="row small"><span>${done} of ${total} sets done</span><b class="accent">${done === 0 ? 'Start' : done >= total ? 'Finished' : 'Continue'}</b></div>
         </a>`;
+    } else if (!hasPlan()) {
+      workout = `<div class="card"><div class="eyebrow">Workout</div><h2>No plan yet</h2><p class="muted">Your account does not have a workout plan yet. Plan creation is coming soon.</p></div>`;
     } else {
-      workout = `<div class="card"><div class="eyebrow">Sunday</div><h2>Rest day</h2><p class="muted">Take a 30–40 minute walk. No gym today.</p></div>`;
+      workout = `<div class="card"><div class="eyebrow">Rest</div><h2>Rest day</h2><p class="muted">Take a 30–40 minute walk. No gym today.</p></div>`;
     }
 
     root.innerHTML = `
       <header class="top"><div class="eyebrow">${fmtDate()}</div><h1>Today</h1></header>
       <div class="chips" role="tablist">
-        ${[...DAYS.map((d) => [d.dow, d.short]), [0, 'Sun']]
+        ${[...days().map((d) => [d.dow, d.short]), [0, 'Sun']]
           .map(([dow, label]) => `<button class="chip ${dow === pickedDow ? 'on' : ''} ${dow === todayDow ? 'now' : ''}" data-dow="${dow}">${label}</button>`)
           .join('')}
       </div>

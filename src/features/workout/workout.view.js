@@ -1,4 +1,4 @@
-import { DAYS, WARMUP, BACK_RULES, dayById } from './plan.js';
+import { days, warmup, notes, dayById, hasPlan } from './plan.js';
 import { EXERCISES } from '../exercise/exercises.js';
 import { dateKey, doneCount, lastSets } from '../../shared/store.js';
 import { loadLabel } from './coach.js';
@@ -6,16 +6,23 @@ import { ICON, esc } from '../../shared/ui.js';
 
 export function planView(root) {
   const todayDow = new Date().getDay();
+  if (!hasPlan()) {
+    root.innerHTML = `
+      <header class="top"><div class="eyebrow">Workout</div><h1>Workout plan</h1></header>
+      <div class="card"><h2>No plan yet</h2><p class="muted">Your account does not have a workout plan yet. Plan creation is coming soon.</p></div>`;
+    return;
+  }
+  const restDays = [1, 2, 3, 4, 5, 6, 0].filter((d) => !days().some((x) => x.dow === d)).length;
   root.innerHTML = `
-    <header class="top"><div class="eyebrow">6 days on, Sunday off</div><h1>Workout plan</h1></header>
-    ${DAYS.map(
+    <header class="top"><div class="eyebrow">${days().length} training days, ${restDays} rest</div><h1>Workout plan</h1></header>
+    ${days().map(
       (d) => `
       <a class="card link ${d.dow === todayDow ? 'today' : ''}" href="#/day/${d.id}">
         <div class="row"><div><div class="eyebrow">${d.short}${d.dow === todayDow ? ' · today' : ''}</div><h2>${esc(d.name)}</h2><p class="muted">${esc(d.focus)} · ${d.items.length} exercises</p></div>${ICON.chev}</div>
       </a>`,
     ).join('')}
     <div class="card"><div class="eyebrow">Sun</div><h2>Rest</h2><p class="muted">30–40 minute walk.</p></div>
-    <div class="card note"><b>Rules</b><ul>${BACK_RULES.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div>`;
+    ${notes().length ? `<div class="card note"><b>Rules</b><ul>${notes().map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div>` : ''}`;
 }
 
 const exRow = (item, dayId, date, n) => {
@@ -41,7 +48,7 @@ export function dayView(root, [id]) {
     <header class="top with-back"><a class="back" href="#/plan" aria-label="Back to plan">${ICON.back}</a><div><div class="eyebrow">${day.short} · about 60 minutes</div><h1>${esc(day.name)}</h1></div></header>
     <p class="muted lead">${esc(day.focus)}. Tap an exercise to see how to do it and log your sets.</p>
     <h3>Warm-up · 5 minutes</h3>
-    <div class="card list">${WARMUP.map((w, i) => exRow(w, 'warmup', date, i + 1)).join('')}</div>
+    <div class="card list">${warmup().map((w, i) => exRow(w, 'warmup', date, i + 1)).join('')}</div>
     <h3>Workout</h3>
     <div class="card list">${day.items.map((it, i) => exRow(it, day.id, date, i + 1)).join('')}</div>`;
 }

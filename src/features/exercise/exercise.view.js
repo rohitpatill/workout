@@ -1,5 +1,5 @@
 import { EXERCISES, videoUrl } from './exercises.js';
-import { WARMUP, dayById } from '../workout/plan.js';
+import { warmup, dayById } from '../workout/plan.js';
 import { dateKey, dayLog, peekDay, lastSets, save } from '../../shared/store.js';
 import { startRest } from '../../shared/timer.js';
 import { coach, repRange } from '../workout/coach.js';
@@ -19,7 +19,7 @@ export function exerciseView(root, [id], query) {
     location.hash = '#/plan';
     return;
   }
-  const items = query.d === 'warmup' ? WARMUP : (dayById(query.d)?.items ?? []);
+  const items = query.d === 'warmup' ? warmup() : (dayById(query.d)?.items ?? []);
   const idx = items.findIndex((i) => i.ex === id);
   const item = items[idx] ?? { sets: 3, reps: '10', rest: 60 };
   const prev = items[idx - 1];

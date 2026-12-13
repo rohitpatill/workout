@@ -8,6 +8,7 @@ import { loginView } from '../features/auth/login.view.js';
 import { gateView } from '../features/auth/gate.view.js';
 import { clearFitnessProfile, loadFitnessProfile, onboardingState } from '../features/onboarding/onboarding.api.js';
 import { onboardingView } from '../features/onboarding/onboarding.view.js';
+import { clearPlans, loadPlans, plansState, useBuiltInPlan } from '../features/workout/plans.api.js';
 import { ROUTES, TABS } from './routes.js';
 
 const app = document.getElementById('app');
@@ -47,6 +48,14 @@ function route() {
     }
     return;
   }
+  // The plan comes from the account (or is the built-in one when accounts are off).
+  if (plansState() === 'off') useBuiltInPlan();
+  else if (plansState() === 'unknown') {
+    app.classList.add('locked');
+    view.innerHTML = '<p class="muted loading">Loading…</p>';
+    loadPlans(user().id).finally(route);
+    return;
+  }
   for (const [re, fn, tab] of ROUTES) {
     const m = path.match(re);
     if (!m) continue;
@@ -66,6 +75,7 @@ async function start() {
   useAccount(user()?.id ?? null);
   onAuthChange(() => {
     useAccount(user()?.id ?? null);
+    clearPlans();
     if (!user()) clearFitnessProfile();
     if (location.hash && location.hash !== '#/') location.hash = '#/';
     else route();

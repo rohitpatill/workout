@@ -2,7 +2,8 @@
 // is listed here, so adding or rewording a question is an edit to this file only. Stored
 // values must match the checks in supabase/migrations/0002_fitness_profiles.sql.
 //
-// Field types: 'choice' (pick one), 'number', 'text', 'injuries', 'flags' (pick any).
+// Field types: 'choice' (pick one), 'number', 'injuries', 'flags' (pick any). Every answer
+// is a fixed choice or a number, never free text, so plans can be built from them by rule.
 // An option is [value, label, optional description].
 
 export const INJURY_AREAS = [
@@ -37,6 +38,16 @@ export const HEALTH_FLAGS = [
   ['surgery', 'Surgery in the last 6 months'],
   ['dizziness', 'Dizziness or fainting'],
   ['other', 'Another condition a doctor is treating'],
+];
+
+export const FOODS_TO_AVOID = [
+  ['dairy', 'Milk and dairy'],
+  ['eggs', 'Eggs'],
+  ['peanuts', 'Peanuts'],
+  ['tree_nuts', 'Other nuts (almonds, cashews, walnuts)'],
+  ['fish', 'Fish and seafood'],
+  ['gluten', 'Wheat and gluten'],
+  ['soy', 'Soy'],
 ];
 
 export const STEPS = [
@@ -138,9 +149,9 @@ export const STEPS = [
           ['vegan', 'Vegan', 'No animal products'],
         ],
       },
-      { key: 'food_avoid', type: 'text', label: 'Allergies or foods you avoid', optional: true, max: 300, placeholder: 'For example: peanuts, lactose, mushrooms' },
+      { key: 'food_avoid', type: 'flags', label: 'Allergies or foods you avoid', hint: 'Tick any that apply. Leave everything off if none.', options: FOODS_TO_AVOID },
     ],
   },
 ];
 
-export const DEFAULTS = { injuries: [], health_flags: [], food_avoid: '' };
+export const DEFAULTS = { injuries: [], health_flags: [], food_avoid: [] };

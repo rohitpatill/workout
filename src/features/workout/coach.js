@@ -1,7 +1,8 @@
 // Weight suggestions: what to load today, and whether to go up, stay or drop after each set.
 // The method is double progression: keep one weight until every set reaches the top of the
 // rep range, then add the smallest jump.
-import { LOADS, PER_LABEL } from './loads.js';
+import { PER_LABEL } from './loads.js';
+import { loadFor } from './plan.js';
 
 const fmt = (n) => String(+n.toFixed(2));
 
@@ -13,7 +14,7 @@ export function repRange(reps) {
 
 // Short label for lists, for example "14–18 kg each hand".
 export function loadLabel(exId, last) {
-  const load = LOADS[exId];
+  const load = loadFor(exId);
   if (!load?.kg) return '';
   const w = last?.sets.find((s) => s.w != null)?.w;
   if (w != null) return `last ${fmt(w)} kg`;
@@ -23,7 +24,7 @@ export function loadLabel(exId, last) {
 // Returns { header, sets: [{ w, hint }] } where w is the suggested weight for that set as a
 // string (a single number, or a range on the very first session) and hint explains a change.
 export function coach(exId, item, last, saved, rows) {
-  const load = LOADS[exId];
+  const load = loadFor(exId);
   if (!load) return { header: '', sets: [] };
   if (!load.kg) return { header: load.note ?? '', sets: Array.from({ length: rows }, () => ({ w: '', hint: '' })) };
 
