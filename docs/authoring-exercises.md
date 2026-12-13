@@ -183,3 +183,7 @@ export const BATCH = {
 ```
 
 Writing rules: plain second-person sentences, no jargon, no claims of medical benefit, British or American spelling consistent with the existing entries (American). Instructions must be safe for a beginner.
+
+## Health and body-size tags
+
+`TAGGED` in `src/features/exercise/exercise-meta.js` lists how an exercise is done: `supine`, `prone`, `impact`, `intense`, `head_down`, `hang`, `belly_load`, `balance`, `body_lift`. The plan generator leaves out whole tags for a health condition, an older age or a high body weight (see `AVOID` and `limits()` in `generator/workout-generator.js`). **Add every new exercise to each tag that fits it**, or it will be offered to someone who should not get it. `npm run check` verifies the generator honours the tags; it cannot know a tag is missing.

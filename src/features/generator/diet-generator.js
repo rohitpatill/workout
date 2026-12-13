@@ -171,7 +171,14 @@ export function generateDiet(a) {
         : 'Keep your weekly average weight steady; adjust rice or roti a little if it drifts.',
   ];
   if (targets.noDeficit) rules.unshift('Calories are set to maintain your weight, not to lose it. Ask a doctor before trying to lose weight.');
-  if (a.health_flags.includes('diabetes')) rules.unshift('You reported diabetes. Have a doctor or dietitian approve this before following it.');
+  const HEALTH_RULE = {
+    other: 'A high-protein diet is not right for some conditions (kidney disease, for example). Check the protein target with your doctor.',
+    blood_pressure: 'High blood pressure: keep added salt low, and go easy on pickles, papad and packaged snacks.',
+    heart: 'Heart condition: have a doctor or dietitian approve this before following it.',
+    pregnant: 'Pregnant or breastfeeding: you need extra energy and nutrients that this plan does not account for. Follow your doctor’s food advice over this plan.',
+    diabetes: 'You reported diabetes. Have a doctor or dietitian approve this before following it, and spread the rice, roti and fruit across the day as shown.',
+  };
+  for (const [flag, text] of Object.entries(HEALTH_RULE)) if (a.health_flags.includes(flag)) rules.unshift(text);
   const got = meals.reduce((s, m) => s + m.p, 0);
   if (got < targets.protein * 0.85) rules.push('This plan falls short of the protein target with the foods you eat. A second protein shake closes most of the gap.');
 

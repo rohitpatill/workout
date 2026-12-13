@@ -7,13 +7,21 @@
 //   2. Session length picks how many exercises a day gets.
 //   3. Each day is a list of roles ("squat", "row", ...); for each role the best available
 //      exercise is chosen: it must fit the equipment, must not load an area marked
-//      painful, and must not be a technical lift if the person is new to training. Supported versions are preferred for beginners and for injured areas, and
-//      an exercise already used this week is avoided when there is an alternative.
-//   4. Experience and goal set the sets, reps and rest.
-//   5. Starting weights are the reference weights scaled to the person.
-//   6. Fat-loss plans end two sessions with cardio; every session ends with stretches.
+//      painful, and must not be a technical lift if the person is new to training.
+//      Supported versions are preferred for beginners and for injured areas, and an
+//      exercise already used this week is avoided when there is an alternative.
+//   4. Health conditions, age and body size remove whole kinds of exercise (see AVOID)
+//      and switch the plan to moderate effort: more reps, lighter weights, longer rests.
+//   5. Experience and goal set the sets, reps and rest.
+//   6. Starting weights are the reference weights scaled to the person.
+//   7. Fat-loss plans, and plans for diabetes or high blood pressure, end two sessions
+//      with cardio; every session ends with stretches.
+//
+// The health rules follow the usual public guidance (ACSM exercise guidelines, ACOG on
+// exercise in pregnancy, ADA on diabetes, AHA on blood pressure). They make the plan more
+// cautious; they do not replace a doctor's clearance, and the plan's notes say so.
 import { EXERCISES } from '../exercise/exercises.js';
-import { COMPOUND_ROLES, LOWER_BODY_ROLES, exercisesWithRole, stressOf, traitsOf } from '../exercise/exercise-meta.js';
+import { COMPOUND_ROLES, LOWER_BODY_ROLES, TAGS, exercisesWithRole, hasTag, stressOf, traitsOf } from '../exercise/exercise-meta.js';
 import { LOADS } from '../workout/loads.js';
 import { focusOf } from '../plans/plan-draft.js';
 
@@ -91,11 +99,17 @@ const FALLBACK = {
 };
 
 const EQUIPMENT_ALLOWS = { gym: ['gym', 'dumbbells', 'none'], dumbbells: ['dumbbells', 'none'], none: ['none'] };
-const EACH_SIDE = ['one-arm-db-row', 'side-plank', 'dead-bug', 'bird-dog', 'pallof-press'];
-const EACH_LEG = ['bulgarian-split-squat', 'reverse-lunge', 'step-up', 'single-leg-glute-bridge'];
+const EACH_SIDE = ['one-arm-db-row', 'side-plank', 'dead-bug', 'bird-dog', 'pallof-press', 'open-book'];
+const EACH_LEG = ['bulgarian-split-squat', 'reverse-lunge', 'step-up', 'single-leg-glute-bridge', 'side-lying-leg-raise', 'donkey-kick'];
 // Bodyweight moves a beginner can do well, and ones that need a base of strength first.
-const BEGINNER_FRIENDLY = ['incline-push-up', 'bodyweight-squat', 'glute-bridge', 'step-up', 'crunch'];
-const NEEDS_STRENGTH = ['pike-push-up', 'dips', 'hanging-knee-raise', 'bench-dip', 'single-leg-glute-bridge'];
+const BEGINNER_FRIENDLY = ['incline-push-up', 'bodyweight-squat', 'glute-bridge', 'step-up', 'crunch', 'good-morning'];
+const NEEDS_STRENGTH = ['pike-push-up', 'dips', 'hanging-knee-raise', 'bench-dip', 'single-leg-glute-bridge', 'close-push-up', 'hamstring-walkout'];
+// The gentlest version of a movement: first choice for someone who needs it, last otherwise.
+const EASY_VERSIONS = ['wall-push-up', 'wall-slide'];
+// When a day's own exercises are ruled out, it is filled from these roles, in this order.
+const FILL = ['core', 'core', 'glute', 'calf', 'hamstring', 'squat', 'row', 'push', 'biceps', 'triceps', 'delt_side', 'mobility'];
+// Standing stretches that take the place of any cool-down stretch that is ruled out.
+const COOLDOWN_SPARE = ['chest-opener', 'cross-body-shoulder-stretch', 'standing-calf-stretch', 'hip-flexor-stretch', 'standing-quad-stretch'];
 // Stretches offered at the end of a session, by the kind of day.
 const COOLDOWN = {
   full: ['lying-hamstring-stretch', 'chest-opener', 'hip-flexor-stretch'],
@@ -110,6 +124,50 @@ const HINGE_LIFTS = ['rdl', 'db-romanian-deadlift'];
 const TWO_SIDED_STRETCHES = ['child-pose', 'chest-opener', 'cobra-stretch'];
 const AREA_NAME = { lower_back: 'lower back', neck: 'neck', shoulder: 'shoulder', elbow: 'elbow', wrist: 'wrist', hip: 'hip', knee: 'knee', ankle: 'ankle' };
 
+// ---------- who the plan is for ----------
+
+// Kinds of exercise (tags in exercise-meta.js) left out for each health condition.
+const AVOID = {
+  // No lying flat on the back or belly, no jumping, no hard abdominal work, low fall risk.
+  pregnant: ['supine', 'prone', 'impact', 'intense', 'belly_load', 'hang', 'head_down', 'balance'],
+  // Nothing that spikes the heart rate or blood pressure.
+  heart: ['impact', 'intense', 'hang', 'head_down'],
+  blood_pressure: ['intense', 'head_down'],
+  // Nothing head-down, nothing where a faint means a fall.
+  dizziness: ['impact', 'intense', 'hang', 'head_down', 'balance'],
+  surgery: ['impact', 'intense', 'hang'],
+};
+const CAREFUL = ['heart', 'blood_pressure', 'pregnant', 'surgery', 'dizziness'];
+const BMI_HIGH = 30;
+const BMI_VERY_HIGH = 35;
+const cache = new WeakMap();
+
+/** What the answers rule out and how hard the plan may push. */
+export function limits(a) {
+  if (cache.has(a)) return cache.get(a);
+  const flags = a.health_flags ?? [];
+  const bmi = a.weight_kg / (a.height_cm / 100) ** 2;
+  const careful = flags.some((f) => CAREFUL.includes(f));
+  const avoid = new Set(flags.flatMap((f) => AVOID[f] ?? []));
+  // Jumping is hard on older joints and on joints carrying a lot of weight.
+  if (a.age >= 65 || bmi >= BMI_VERY_HIGH) avoid.add('impact');
+  if (bmi >= BMI_VERY_HIGH) avoid.add('body_lift');
+  const older = a.age >= 65 && a.experience !== 'active';
+  const out = {
+    avoid,
+    careful,
+    bmi,
+    // Moderate effort: no heavy low-rep sets, lighter weights, shorter holds.
+    gentle: careful || a.age >= 65 || a.age < 18,
+    // Needs the easiest version of a movement where one exists.
+    frail: careful || a.age >= 60 || bmi >= BMI_HIGH,
+    noTechnical: a.experience === 'new' || careful || older,
+    noHard: a.experience === 'new' || older || flags.includes('pregnant'),
+  };
+  cache.set(a, out);
+  return out;
+}
+
 // ---------- choosing exercises ----------
 
 function injuryOn(exId, injuries, statuses) {
@@ -120,10 +178,14 @@ function injuryOn(exId, injuries, statuses) {
 function usable(exId, a) {
   const t = traitsOf(exId);
   if (!t || !EXERCISES[exId]) return false;
-  if (a.experience === 'new' && NEEDS_STRENGTH.includes(exId)) return false;
-  // Lifts that need practice to do safely are not given to someone new to training.
-  if (t.technical && a.experience === 'new') return false;
-  return EQUIPMENT_ALLOWS[a.equipment].includes(t.needs) && !injuryOn(exId, a.injuries, ['painful']);
+  const who = limits(a);
+  if (!EQUIPMENT_ALLOWS[a.equipment].includes(t.needs)) return false;
+  if (injuryOn(exId, a.injuries, ['painful'])) return false;
+  if (who.noHard && NEEDS_STRENGTH.includes(exId)) return false;
+  // Lifts that need practice to do safely are not given to someone new to training, to
+  // someone who must train carefully, or for an area with pain nobody has checked.
+  if (t.technical && (who.noTechnical || injuryOn(exId, a.injuries, ['mild']))) return false;
+  return !TAGS.some((tag) => who.avoid.has(tag) && hasTag(exId, tag));
 }
 
 function score(exId, index, a, usedThisWeek) {
@@ -132,8 +194,17 @@ function score(exId, index, a, usedThisWeek) {
   if (a.experience === 'new' && t.supported) s += 2;
   if (a.experience === 'new' && BEGINNER_FRIENDLY.includes(exId)) s += 1.5;
   if ((a.experience === 'returning' || a.experience === 'active') && !t.supported && COMPOUND_ROLES.includes(t.role)) s += 1;
-  if (injuryOn(exId, a.injuries, ['mild'])) s += t.supported ? 1 : -3;
-  if (injuryOn(exId, a.injuries, ['cleared'])) s += t.supported ? 1 : -1.5;
+  const who = limits(a);
+  // An exercise that leaves a troubled area alone beats one that loads it; if it must be
+  // loaded, a supported version beats a free one.
+  if (injuryOn(exId, a.injuries, ['mild'])) s += t.supported ? -1 : -3;
+  if (injuryOn(exId, a.injuries, ['cleared'])) s += t.supported ? 0 : -1.5;
+  // Wall versions are for training with no equipment; a machine or dumbbell that can be
+  // set light does the same job better.
+  if (EASY_VERSIONS.includes(exId)) s += a.equipment !== 'none' ? -4 : who.frail ? 2 : a.experience === 'new' ? -1 : -4;
+  if (who.frail && a.experience !== 'new' && t.supported) s += 1;
+  if (who.bmi >= BMI_HIGH && hasTag(exId, 'body_lift')) s -= 3;
+  if (a.age >= 60 && hasTag(exId, 'balance')) s -= 2;
   // Someone past the beginner stage progresses better with a weight they can increase.
   if (a.experience !== 'new' && t.needs !== 'none') s += 2.5;
   s -= 2 * (usedThisWeek[exId] ?? 0);
@@ -141,15 +212,20 @@ function score(exId, index, a, usedThisWeek) {
 }
 
 function pick(role, a, usedThisWeek, usedToday) {
+  let first = null;
   for (const r of [role, ...(FALLBACK[role] ?? [])]) {
     const options = exercisesWithRole(r)
       .map((id, index) => ({ id, index }))
       .filter(({ id }) => usable(id, a) && !usedToday.has(id));
     if (!options.length) continue;
     options.sort((x, y) => score(y.id, y.index, a, usedThisWeek) - score(x.id, x.index, a, usedThisWeek));
-    return options[0].id;
+    const best = options[0].id;
+    // A sore area nobody has checked is left alone when a nearby movement can do the job
+    // without loading it; otherwise the first choice stands.
+    if (!injuryOn(best, a.injuries, ['mild'])) return best;
+    first ??= best;
   }
-  return null;
+  return first;
 }
 
 // ---------- sets, reps, rest ----------
@@ -161,20 +237,23 @@ function prescription(exId, a, compoundsSoFar) {
   const beginner = level === 'new';
   const seasoned = level === 'returning' || level === 'active';
   const tail = EACH_SIDE.includes(exId) ? ' each side' : EACH_LEG.includes(exId) ? ' each leg' : '';
+  const who = limits(a);
+  // Moderate effort for anyone who must train carefully, and for an unchecked sore area.
+  const gentle = who.gentle || injuryOn(exId, a.injuries, ['mild']);
   let sets;
   let reps;
   let rest;
 
   if (unit === 'sec') {
     sets = beginner ? 2 : 3;
-    reps = `${beginner ? 20 : level === 'some' ? 30 : 45} sec${tail}`;
+    reps = `${beginner || gentle ? 20 : level === 'some' ? 30 : 45} sec${tail}`;
     rest = 45;
   } else if (t.role === 'core') {
     sets = beginner ? 2 : 3;
     reps = `${tail ? '10' : '10–12'}${tail}`;
     rest = 45;
   } else if (COMPOUND_ROLES.includes(t.role)) {
-    const main = seasoned && compoundsSoFar < 2;
+    const main = seasoned && compoundsSoFar < 2 && !gentle;
     sets = main ? 4 : 3;
     if (unit === 'reps') {
       // Bodyweight: legs take more reps than pushing; back and hip-hinge moves stay moderate.
@@ -187,7 +266,7 @@ function prescription(exId, a, compoundsSoFar) {
       reps += tail;
       rest = 75;
     } else {
-      reps = (main ? '8–10' : beginner ? '10–12' : level === 'some' ? '8–12' : '10–12') + tail;
+      reps = (gentle ? '12–15' : main ? '8–10' : beginner ? '10–12' : level === 'some' ? '8–12' : '10–12') + tail;
       rest = 90;
     }
   } else {
@@ -195,8 +274,10 @@ function prescription(exId, a, compoundsSoFar) {
     reps = `${unit === 'reps' ? (beginner ? '8–10' : '10–15') : '12–15'}${tail}`;
     rest = 60;
   }
-  if (a.goal === 'general_fitness') sets = Math.min(sets, 3);
-  if (a.goal === 'fat_loss') rest = Math.max(45, rest - 15);
+  if (a.goal === 'general_fitness' || gentle) sets = Math.min(sets, 3);
+  // Longer rests let the heart rate and blood pressure settle between sets.
+  if (who.careful) rest = Math.max(rest, 75);
+  else if (a.goal === 'fat_loss') rest = Math.max(45, rest - 15);
   return { ex: exId, sets, reps, rest };
 }
 
@@ -219,12 +300,18 @@ export function scaledLoad(exId, a) {
   // With no equipment there is nothing to load: the movement is done with bodyweight.
   if (a.equipment === 'none') return { bw: true, note: 'Bodyweight only. Slow the lowering phase to make it harder.' };
   const lower = LOWER_BODY_ROLES.includes(traitsOf(exId).role);
-  let f = clamp((a.weight_kg / 100) ** 0.67, 0.55, 1.25);
+  // Strength follows muscle, not total weight: bodyweight above a BMI of 27 is not counted.
+  const who = limits(a);
+  const counted = Math.min(a.weight_kg, 27 * (a.height_cm / 100) ** 2);
+  let f = clamp((counted / 100) ** 0.67, 0.55, 1.25);
   f *= a.sex === 'female' ? (lower ? 0.7 : 0.55) : a.sex === 'unspecified' ? (lower ? 0.85 : 0.78) : 1;
   f *= { new: 0.65, some: 0.85, returning: 1, active: 1.2 }[a.experience];
   if (a.age >= 65) f *= 0.75;
   else if (a.age >= 55) f *= 0.85;
-  if (injuryOn(exId, a.injuries, ['mild', 'cleared'])) f *= 0.8;
+  if (a.age < 18) f *= 0.85;
+  if (who.careful) f *= 0.8;
+  if (injuryOn(exId, a.injuries, ['mild'])) f *= 0.7;
+  else if (injuryOn(exId, a.injuries, ['cleared'])) f *= 0.8;
   const min = base.kg[0] === 0 ? 0 : MIN_LOAD[base.per];
   const lo = Math.max(min, roundLoad(base.kg[0] * f, base.per));
   const hi = Math.max(lo + base.step, roundLoad(base.kg[1] * f, base.per));
@@ -239,6 +326,16 @@ export function scaledLoad(exId, a) {
 
 // ---------- the plan ----------
 
+const HEALTH_NOTE = {
+  heart: 'Heart condition or chest pain: do not start until a doctor has cleared you for exercise. Stop at once and get help if you feel chest pain, unusual breathlessness, a racing or uneven heartbeat, or dizziness.',
+  blood_pressure: 'High blood pressure: never hold your breath while lifting. Skip training on a day your reading is high or you feel unwell, and ask your doctor what reading is too high for you to train.',
+  diabetes: 'Diabetes: check your blood sugar before and after training, keep a fast sugar source with you, and check your feet after each session. Ask your doctor how to time food and medicine around exercise.',
+  pregnant: 'Pregnant or recently gave birth: get your doctor’s or midwife’s approval first, and after a birth wait for your check-up. Exercises lying flat on your back or belly, jumping and hard abdominal work were left out. Keep the effort where you can still talk, and stop if you feel pain, bleeding, dizziness or contractions.',
+  surgery: 'Recent surgery: get your surgeon’s approval before starting, and follow their limits over anything in this plan.',
+  dizziness: 'Dizziness or fainting: have it checked before you train. Head-down positions, jumping and balance exercises were left out. Get up from the floor slowly and sit down if you feel light-headed.',
+  other: 'You reported a condition a doctor is treating. Get their approval before following this plan.',
+};
+
 function notes(a) {
   const out = ['Weeks 1–2: finish every set with about 3 reps still in you.', 'When you reach the top of the rep range on every set, add the smallest weight jump next time.', 'Stop any exercise that causes sharp pain, and have it checked before doing it again.'];
   for (const i of a.injuries) {
@@ -246,7 +343,13 @@ function notes(a) {
     if (i.status === 'painful') out.push(`Exercises that load your ${where} were left out. See a doctor or physiotherapist before training it.`);
     else if (i.status === 'mild') out.push(`Your ${where} has not been checked by a professional. Lighter, supported exercises were chosen for it; stop if it hurts.`);
   }
-  if (a.health_flags.length) out.push('You reported a health condition. Get your doctor’s approval before following this plan.');
+  const who = limits(a);
+  for (const f of a.health_flags) if (HEALTH_NOTE[f]) out.push(HEALTH_NOTE[f]);
+  if (who.careful) out.push('Because of what you reported, this plan uses moderate effort: lighter weights, more reps and longer rests. Finish every set with 3 or more reps still in you, and breathe out as you lift.');
+  if (who.bmi >= BMI_VERY_HIGH) out.push('Jumping and exercises that put your full bodyweight on your arms were left out to protect your joints. They can come back as you get lighter and stronger.');
+  if (a.age >= 65) out.push('Hold on to something steady for any exercise where you feel unsure of your balance.');
+  if (a.age < 18) out.push('Under 18: learn the movements with light weights and good form before adding load, and train with an adult or coach nearby.');
+  if (a.experience === 'new' && a.days_per_week >= 5) out.push('Five or six days a week is a lot when you are starting. If you feel run down or sore for days, drop a day.');
   return out;
 }
 
@@ -269,10 +372,12 @@ export function generateWorkout(a) {
       items.push(prescription(exId, a, compounds));
       if (COMPOUND_ROLES.includes(traitsOf(exId).role)) compounds += 1;
     }
-    // If equipment or injuries left the session short, fill it with core work.
-    for (let i = 0; i < 2 && items.length < Math.min(limit, 5); i++) {
-      const exId = pick('core', a, usedThisWeek, usedToday);
-      if (!exId) break;
+    // If equipment, injuries or health rules left the session short, fill it: core work
+    // first, then whatever other part of the body can still be trained.
+    for (const role of FILL) {
+      if (items.length >= Math.min(limit, 5)) break;
+      const exId = pick(role, a, usedThisWeek, usedToday);
+      if (!exId) continue;
       usedToday.add(exId);
       items.push(prescription(exId, a, compounds));
     }
@@ -282,13 +387,23 @@ export function generateWorkout(a) {
     return { id: `g${dow}`, dow, short: SHORT[dow], name: repeated ? `${title} ${'AB'[seen[key] - 1]}` : title, focus: focusOf(items), items, strength: items.length };
   });
 
-  // Fat loss: finish up to two sessions with cardio. In a gym that is an incline walk;
-  // otherwise short rounds of whatever cardio move fits.
-  if (a.goal === 'fat_loss' && a.session_minutes >= 45) {
+  // Fat loss, diabetes and high blood pressure all gain from regular cardio: finish up to
+  // two sessions with it. Steady machine work when there is a machine; otherwise rounds of
+  // a cardio move, low-impact ones first for anyone who needs the easier version.
+  const who = limits(a);
+  const wantsCardio = a.goal === 'fat_loss' || a.health_flags.includes('diabetes') || a.health_flags.includes('blood_pressure');
+  if (wantsCardio && a.session_minutes >= 45) {
     const cardio = exercisesWithRole('cardio').filter((id) => usable(id, a));
+    const steady = cardio.filter((id) => EXERCISES[id].unit === 'min');
+    const hard = cardio.filter((id) => EXERCISES[id].unit !== 'min' && hasTag(id, 'intense'));
+    const easy = cardio.filter((id) => EXERCISES[id].unit !== 'min' && !hasTag(id, 'intense'));
+    const rounds = who.frail ? [...easy, ...hard] : [...hard, ...easy];
     days.slice(0, 2).forEach((d, i) => {
-      if (cardio.includes('incline-walk')) d.items.push({ ex: 'incline-walk', sets: 1, reps: a.session_minutes >= 60 ? '10–15 min' : '10 min', rest: 0 });
-      else if (cardio.length) d.items.push({ ex: cardio[i % cardio.length], sets: 3, reps: a.experience === 'new' ? '20 sec' : '30 sec', rest: 30 });
+      if (steady.length) d.items.push({ ex: steady[i % steady.length], sets: 1, reps: a.session_minutes >= 60 ? '10–15 min' : '10 min', rest: 0 });
+      else if (rounds.length) {
+        const ex = rounds[i % rounds.length];
+        d.items.push({ ex, sets: 3, reps: !hasTag(ex, 'intense') ? '60 sec' : a.experience === 'new' ? '20 sec' : '30 sec', rest: 30 });
+      }
     });
   }
 
@@ -296,7 +411,7 @@ export function generateWorkout(a) {
   split.forEach(([dow, key]) => {
     const day = days.find((d) => d.dow === dow);
     const kind = key.startsWith('full') ? 'full' : key;
-    const stretches = COOLDOWN[kind].filter((id) => usable(id, a)).slice(0, a.session_minutes <= 30 ? 1 : 2);
+    const stretches = [...new Set([...COOLDOWN[kind], ...COOLDOWN_SPARE])].filter((id) => usable(id, a)).slice(0, a.session_minutes <= 30 ? 1 : 2);
     for (const ex of stretches) day.items.push({ ex, sets: 1, reps: TWO_SIDED_STRETCHES.includes(ex) ? '30 sec' : '30 sec each side', rest: 0 });
   });
 

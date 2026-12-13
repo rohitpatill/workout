@@ -3,7 +3,7 @@
 const imp = (p) => import(new URL('../src/features/' + p, import.meta.url).href);
 const { generateWorkout } = await imp('generator/workout-generator.js');
 const { generateDiet } = await imp('generator/diet-generator.js');
-const { traitsOf, stressOf } = await imp('exercise/exercise-meta.js');
+const { traitsOf, stressOf, hasTag } = await imp('exercise/exercise-meta.js');
 const { EXERCISES } = await imp('exercise/exercises.js');
 
 const base = { sex: 'male', age: 28, height_cm: 175, weight_kg: 75, goal: 'fat_loss', timeline_months: 6, experience: 'some', days_per_week: 4, session_minutes: 60, equipment: 'gym', injuries: [], health_flags: [], diet: 'nonveg', food_avoid: [] };
@@ -49,6 +49,89 @@ for (const days_per_week of [2, 3, 4, 5, 6])
               if (equipment === 'gym' && !painful.length) check(w.days.length === days_per_week && w.days.every((d) => d.items.length >= Math.min(4, LIMIT[session_minutes])), 'thin gym day', a);
             }
 
+// ---------- health, age, body size and every injury area ----------
+// Second grid: what each health tick, age band, body size and injury status must rule out,
+// and that a plan still has enough in it afterwards.
+const RULED_OUT = {
+  pregnant: ['supine', 'prone', 'impact', 'intense', 'belly_load', 'hang', 'head_down', 'balance'],
+  heart: ['impact', 'intense', 'hang', 'head_down'],
+  blood_pressure: ['intense', 'head_down'],
+  dizziness: ['impact', 'intense', 'hang', 'head_down', 'balance'],
+  surgery: ['impact', 'intense', 'hang'],
+};
+const CAREFUL = Object.keys(RULED_OUT);
+const NOTE_WORD = { heart: 'Heart condition', blood_pressure: 'High blood pressure', diabetes: 'Diabetes', pregnant: 'Pregnant', surgery: 'Recent surgery', dizziness: 'Dizziness', other: 'condition a doctor is treating' };
+const AREAS = ['lower_back', 'neck', 'shoulder', 'elbow', 'wrist', 'hip', 'knee', 'ankle'];
+const PULL = ['pull_down', 'row', 'delt_rear'];
+const PUSH = ['push', 'push_incline', 'press_overhead', 'fly'];
+const LEGS = ['squat', 'single_leg', 'quad_iso', 'hamstring', 'hinge', 'glute'];
+const BODIES = [
+  { age: 28, height_cm: 175, weight_kg: 75 },
+  { age: 70, height_cm: 165, weight_kg: 70 },
+  { age: 17, height_cm: 170, weight_kg: 60 },
+  { age: 40, height_cm: 165, weight_kg: 110 }, // BMI 40
+  { age: 62, height_cm: 160, weight_kg: 85 }, // BMI 33
+];
+const FLAG_SETS = [[], ['heart'], ['blood_pressure'], ['diabetes'], ['pregnant'], ['surgery'], ['dizziness'], ['other'], ['heart', 'blood_pressure', 'diabetes'], ['pregnant', 'dizziness']];
+const INJURY_SETS = [[], ...AREAS.flatMap((area) => ['cleared', 'mild', 'painful'].map((status) => [{ area, side: 'both', status }]))];
+let h = 0;
+const thin = {};
+
+for (const equipment of ['gym', 'dumbbells', 'none'])
+  for (const experience of ['new', 'some', 'returning', 'active'])
+    for (const days_per_week of [3, 5])
+      for (const session_minutes of [30, 60])
+        for (const body of BODIES)
+          for (const health_flags of FLAG_SETS)
+            for (const injuries of INJURY_SETS)
+              for (const [goal, sex] of [['fat_loss', 'female'], ['muscle_gain', 'male']]) {
+                if (health_flags.includes('pregnant') && sex !== 'female') continue;
+                const a = { ...base, ...body, equipment, experience, days_per_week, session_minutes, health_flags, injuries, goal, sex, focus: 'balanced' };
+                const w = generateWorkout(a);
+                h++;
+                const bmi = a.weight_kg / (a.height_cm / 100) ** 2;
+                const banned = new Set(health_flags.flatMap((f) => RULED_OUT[f] ?? []));
+                if (a.age >= 65 || bmi >= 35) banned.add('impact');
+                if (bmi >= 35) banned.add('body_lift');
+                const careful = health_flags.some((f) => CAREFUL.includes(f));
+                const gentle = careful || a.age >= 65 || a.age < 18;
+                const painful = injuries.filter((i) => i.status === 'painful').map((i) => i.area);
+                const mild = injuries.filter((i) => i.status === 'mild').map((i) => i.area);
+                const all = [...w.warmup, ...w.days.flatMap((d) => d.items)];
+                for (const i of all) {
+                  const t = traitsOf(i.ex);
+                  check(EXERCISES[i.ex] && t, 'unknown exercise ' + i.ex, a);
+                  check(ALLOW[equipment].includes(t.needs), `equipment broken: ${i.ex}`, a);
+                  check(!stressOf(i.ex).some((s) => painful.includes(s)), `painful area loaded: ${i.ex}`, a);
+                  for (const tag of banned) check(!hasTag(i.ex, tag), `${tag} exercise given despite health or body rule: ${i.ex}`, a);
+                  if (t.technical) check(experience !== 'new' && !careful && !(a.age >= 65 && experience !== 'active') && !stressOf(i.ex).some((s) => mild.includes(s)), `technical lift given: ${i.ex}`, a);
+                  if (gentle) check(i.sets <= 3 && !(w.loads[i.ex]?.kg && /^8–10/.test(i.reps)), `heavy set in a careful plan: ${i.ex} ${i.sets}x${i.reps}`, a);
+                  if (careful && i.rest) check(i.rest >= 75 || ['cardio'].includes(t.role), `short rest in a careful plan: ${i.ex} ${i.rest}`, a);
+                }
+                for (const f of health_flags) check(w.notes.some((x) => x.includes(NOTE_WORD[f])), `no note for ${f}`, a);
+                for (const i of injuries) if (i.status !== 'cleared') check(w.notes.some((x) => x.includes(i.area.replace('_', ' '))), `no note for ${i.status} ${i.area}`, a);
+                for (const d of w.days) check(new Set(d.items.map((i) => i.ex)).size === d.items.length, 'duplicate exercise in a day', a);
+                for (const [ex, l] of Object.entries(w.loads)) if (l.kg) check(l.kg[0] >= 0 && l.kg[1] > l.kg[0] && l.kg[1] <= 200, `bad load ${ex} ${l.kg}`, a);
+
+                // Enough left in the plan. With nothing painful, every day is a full session
+                // and the week trains pushing, pulling and legs, whatever the equipment.
+                const lifts = (d) => d.items.filter((i) => !['cardio', 'stretch'].includes(traitsOf(i.ex).role)).length;
+                const roles = new Set(all.map((i) => traitsOf(i.ex).role)); // warm-up core work counts
+                const want = Math.min(4, LIMIT[session_minutes]);
+                const where = `${equipment} ${health_flags.join('+') || 'healthy'} ${injuries.map((i) => i.status + ' ' + i.area).join() || 'no injury'}`;
+                if (!painful.length) {
+                  check(w.days.length === days_per_week, `day dropped (${w.days.length} of ${days_per_week})`, a);
+                  check(w.days.every((d) => lifts(d) >= want), 'thin day', a);
+                  for (const [name, set] of [['pulling', PULL], ['pushing', PUSH], ['legs', LEGS]]) check(set.some((r) => roles.has(r)), `no ${name} in the week`, a);
+                  check(roles.has('core'), 'no core in the week', a);
+                  if (goal === 'fat_loss' && session_minutes >= 45) check(roles.has('cardio'), 'fat-loss plan without cardio', a);
+                } else {
+                  check(w.days.length >= 1, 'no training day at all', a);
+                  const least = Math.min(...w.days.map(lifts));
+                  if (w.days.length < days_per_week || least < 3) thin[where] = `${w.days.length} days, thinnest ${least}`;
+                }
+              }
+
 let m = 0;
 for (const diet of ['nonveg', 'egg', 'veg', 'vegan'])
   for (const food_avoid of [[], ['dairy'], ['gluten'], ['soy', 'eggs'], ['dairy', 'peanuts', 'tree_nuts', 'fish'], ['dairy', 'eggs', 'peanuts', 'tree_nuts', 'fish', 'gluten', 'soy']])
@@ -71,11 +154,14 @@ for (const diet of ['nonveg', 'egg', 'veg', 'vegan'])
           if (age < 18 && goal === 'fat_loss') check(d.targets.noDeficit, 'deficit under 18', a);
         }
 
-console.log(`workout profiles: ${n}, diet profiles: ${m}, failures: ${bad.length}`);
+console.log(`workout profiles: ${n} + ${h} health and injury profiles, diet profiles: ${m}, failures: ${bad.length}`);
+if (process.argv.includes('--thin')) console.log('plans made thin by a painful area:', thin);
 const kinds = {};
 for (const b of bad) { const k = b.split(' | ')[0].replace(/[\d.,]+/g, '#'); kinds[k] = (kinds[k] ?? 0) + 1; }
 console.log(kinds);
-console.log(bad.slice(0, 6).join('\n'));
+const firstOf = {};
+for (const b of bad) { const k = b.split(' | ')[0].replace(/[\d.,]+/g, '#'); firstOf[k] ??= b; }
+console.log(Object.values(firstOf).slice(0, 12).join('\n'));
 
 const show = (title, a) => {
   const w = generateWorkout(a); const d = generateDiet(a);
