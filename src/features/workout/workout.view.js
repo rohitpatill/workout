@@ -1,5 +1,5 @@
 import { days, warmup, notes, dayById, hasPlan } from './plan.js';
-import { EXERCISES } from '../exercise/exercises.js';
+import { exerciseInfo } from '../exercise/exercise-info.js';
 import { dateKey, doneCount, lastSets } from '../../shared/store.js';
 import { loadLabel } from './coach.js';
 import { ICON, esc } from '../../shared/ui.js';
@@ -28,7 +28,7 @@ export function planView(root) {
 }
 
 const exRow = (item, dayId, date, n) => {
-  const ex = EXERCISES[item.ex];
+  const ex = exerciseInfo(item.ex);
   const done = Math.min(item.sets, doneCount(date, item.ex));
   const load = loadLabel(item.ex, lastSets(item.ex, date));
   return `
@@ -47,7 +47,7 @@ export function dayView(root, [id]) {
   }
   const date = dateKey();
   root.innerHTML = `
-    <header class="top with-back"><a class="back" href="#/plan" aria-label="Back to plan">${ICON.back}</a><div><div class="eyebrow">${day.short} · about 60 minutes</div><h1>${esc(day.name)}</h1></div></header>
+    <header class="top with-back"><a class="back" href="#/plan" aria-label="Back to plan">${ICON.back}</a><div><div class="eyebrow">${day.short} · ${day.items.length} exercises</div><h1>${esc(day.name)}</h1></div></header>
     <p class="muted lead">${esc(day.focus)}. Tap an exercise to see how to do it and log your sets.</p>
     <h3>Warm-up · 5 minutes</h3>
     <div class="card list">${warmup().map((w, i) => exRow(w, 'warmup', date, i + 1)).join('')}</div>

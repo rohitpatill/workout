@@ -3,7 +3,7 @@
 import { user } from '../auth/auth.js';
 import { cloudEnabled } from '../../shared/cloud.js';
 import { ICON, esc } from '../../shared/ui.js';
-import { EXERCISES } from '../exercise/exercises.js';
+import { exerciseInfo } from '../exercise/exercise-info.js';
 import { GROUPS, clashes } from '../exercise/exercise-meta.js';
 import { INJURY_AREAS, INJURY_STATUS } from '../onboarding/questions.js';
 import { fitnessProfile } from '../onboarding/onboarding.api.js';
@@ -52,7 +52,7 @@ export function planEditorView(root, [mode, id]) {
   // ---------- drawing ----------
 
   const itemCard = (item, i, count) => {
-    const ex = EXERCISES[item.ex];
+    const ex = exerciseInfo(item.ex);
     const reps = parseReps(item.reps);
     const load = loadOf(plan, item.ex);
     return `
@@ -89,7 +89,7 @@ export function planEditorView(root, [mode, id]) {
           ([, title, ids]) => `
           <h3>${title}</h3>
           <div class="card list">${ids
-            .map((exId) => `<button class="ex-row pick" data-add="${exId}"><span class="grow"><b>${esc(EXERCISES[exId].name)}</b><span class="muted small">${esc(EXERCISES[exId].muscles)}</span>${clashNote(exId, injuries)}</span><span class="add">+</span></button>`)
+            .map((exId) => `<button class="ex-row pick" data-add="${exId}"><span class="grow"><b>${esc(exerciseInfo(exId).name)}</b><span class="muted small">${esc(exerciseInfo(exId).muscles)}</span>${clashNote(exId, injuries)}</span><span class="add">+</span></button>`)
             .join('')}</div>`,
         ).join('')}
       </div>

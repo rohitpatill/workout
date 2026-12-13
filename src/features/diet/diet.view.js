@@ -27,13 +27,13 @@ export function dietView(root) {
           ${m.swap ? `<p class="small muted">${esc(m.swap)}</p>` : ''}
         </div>`;
       }).join('')}
-      <div class="card" ${supplements().length ? '' : 'hidden'}>
+      ${supplements().length ? `<div class="card">
         <h3>Supplements</h3>
         ${supplements().map((s) => {
           const on = !!log?.supp?.[s.id];
           return `<div class="row supp ${on ? 'done' : ''}"><span>${esc(s.name)}</span><button class="tick" data-supp="${s.id}" aria-pressed="${on}" aria-label="Mark ${esc(s.name)} taken">${ICON.check}</button></div>`;
         }).join('')}
-      </div>
+      </div>` : ''}
       <div class="card note"><b>Rules</b><ul>${dietRules().map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div>`;
   };
   root.onclick = (e) => {

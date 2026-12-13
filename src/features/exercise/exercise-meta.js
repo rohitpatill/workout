@@ -66,7 +66,8 @@ export const clashes = (exId, injuries = []) => injuries.filter((i) => stressOf(
 // What each exercise is for, what it needs, and whether the body is supported while doing
 // it (a machine, bench pad or the floor). The plan generator picks exercises by role.
 //   needs: 'none' (bodyweight) | 'dumbbells' (a pair of dumbbells) | 'gym'
-const X = (role, needs, supported = false) => ({ role, needs, supported });
+//   technical: needs practice to do safely, so it is not given to beginners when there is an alternative
+const X = (role, needs, supported = false, technical = false) => ({ role, needs, supported, technical });
 const TRAITS = {
   'machine-chest-press': X('push', 'gym', true),
   'flat-db-press': X('push', 'gym'),
@@ -96,7 +97,7 @@ const TRAITS = {
   'bulgarian-split-squat': X('single_leg', 'none'),
   'leg-extension': X('quad_iso', 'gym', true),
   'lying-leg-curl': X('hamstring', 'gym', true),
-  rdl: X('hinge', 'gym'),
+  rdl: X('hinge', 'gym', false, true),
   'back-extension': X('hinge', 'gym'),
   'hip-thrust': X('glute', 'gym'),
   'glute-bridge': X('glute', 'none', true),

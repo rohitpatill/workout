@@ -1,4 +1,5 @@
 import { targets } from '../diet/diet.js';
+import { days } from '../workout/plan.js';
 import { dateKey, body, addBody, removeBody, trainedDates, exportData, importData } from '../../shared/store.js';
 import { ICON, esc, fmtShort } from '../../shared/ui.js';
 import { authEnabled, currentProfile, isAdmin, signOut } from '../auth/auth.js';
@@ -48,7 +49,7 @@ export function progressView(root) {
       <div class="stats">
         <div class="card"><b>${last ? last.w : '–'}</b><span>kg now</span></div>
         <div class="card"><b>${change === null ? '–' : (change > 0 ? '+' : '') + change}</b><span>kg change</span></div>
-        <div class="card"><b>${thisWeek}/6</b><span>this week</span></div>
+        <div class="card"><b>${thisWeek}/${days().length || 6}</b><span>this week</span></div>
         <div class="card"><b>${trained.length}</b><span>workouts</span></div>
       </div>
       <div class="card"><h3>Weight</h3>${chart(entries)}</div>

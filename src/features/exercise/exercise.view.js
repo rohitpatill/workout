@@ -1,4 +1,5 @@
-import { EXERCISES, videoUrl } from './exercises.js';
+import { videoUrl } from './exercises.js';
+import { backNoteTitle, exerciseInfo } from './exercise-info.js';
 import { warmup, dayById } from '../workout/plan.js';
 import { dateKey, dayLog, peekDay, lastSets, save } from '../../shared/store.js';
 import { startRest } from '../../shared/timer.js';
@@ -14,7 +15,7 @@ const FIELDS = {
 };
 
 export function exerciseView(root, [id], query) {
-  const ex = EXERCISES[id];
+  const ex = exerciseInfo(id);
   if (!ex) {
     location.hash = '#/plan';
     return;
@@ -50,11 +51,11 @@ export function exerciseView(root, [id], query) {
     <section class="card" id="logger"></section>
     <section class="card"><h3>How to do it</h3><ol class="steps">${ex.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></section>
     <section class="card"><h3>Avoid</h3><ul class="avoid">${ex.avoid.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></section>
-    ${ex.back ? `<section class="card note"><b>For your back</b><p>${esc(ex.back)}</p></section>` : ''}
+    ${ex.back ? `<section class="card note"><b>${backNoteTitle()}</b><p>${esc(ex.back)}</p></section>` : ''}
     <a class="btn ghost wide" href="${videoUrl(ex.name)}" target="_blank" rel="noopener">Watch a real video demo</a>
     <div class="row gap nav2">
       ${prev ? `<a class="btn ghost" href="#/ex/${prev.ex}?d=${query.d}">${ICON.back} Previous</a>` : '<span></span>'}
-      ${next ? `<a class="btn" href="#/ex/${next.ex}?d=${query.d}">Next: ${esc(EXERCISES[next.ex].name)} ${ICON.chev}</a>` : `<a class="btn" href="${query.d && query.d !== 'warmup' ? '#/day/' + query.d : '#/plan'}">Finish</a>`}
+      ${next ? `<a class="btn" href="#/ex/${next.ex}?d=${query.d}">Next: ${esc(exerciseInfo(next.ex).name)} ${ICON.chev}</a>` : `<a class="btn" href="${query.d && query.d !== 'warmup' ? '#/day/' + query.d : '#/plan'}">Finish</a>`}
     </div>`;
 
   const cueEl = root.querySelector('.cue');

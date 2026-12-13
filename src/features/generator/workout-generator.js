@@ -5,8 +5,8 @@
 //   1. Days per week picks the split (full body / upper-lower / push-pull-legs).
 //   2. Session length picks how many exercises a day gets.
 //   3. Each day is a list of roles ("squat", "row", ...); for each role the best available
-//      exercise is chosen: it must fit the equipment, and must not load an area marked
-//      painful. Supported versions are preferred for beginners and for injured areas, and
+//      exercise is chosen: it must fit the equipment, must not load an area marked
+//      painful, and must not be a technical lift if the person is new to training. Supported versions are preferred for beginners and for injured areas, and
 //      an exercise already used this week is avoided when there is an alternative.
 //   4. Experience and goal set the sets, reps and rest.
 //   5. Starting weights are the reference weights scaled to the person.
@@ -72,7 +72,10 @@ function injuryOn(exId, injuries, statuses) {
 }
 
 function usable(exId, a) {
-  return EQUIPMENT_ALLOWS[a.equipment].includes(traitsOf(exId).needs) && !injuryOn(exId, a.injuries, ['painful']);
+  const t = traitsOf(exId);
+  // Lifts that need practice to do safely are not given to someone new to training.
+  if (t.technical && a.experience === 'new') return false;
+  return EQUIPMENT_ALLOWS[a.equipment].includes(t.needs) && !injuryOn(exId, a.injuries, ['painful']);
 }
 
 function score(exId, index, a, usedThisWeek) {
