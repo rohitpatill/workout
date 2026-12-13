@@ -1,13 +1,14 @@
 // Exercise batches added after the original gym set. Each batch file is plain data in the
 // format described in docs/authoring-exercises.md. To add a batch: write the file, import
 // it here and add it to the list.
+import { BATCH as barbell } from './barbell.js';
 import { BATCH as bodyweight } from './bodyweight.js';
 import { BATCH as conditioning } from './conditioning.js';
 import { BATCH as homeLower } from './home-lower.js';
 import { BATCH as homeUpper } from './home-upper.js';
 import { BATCH as stretches } from './stretches.js';
 
-const BATCHES = [bodyweight, conditioning, stretches, homeUpper, homeLower];
+const BATCHES = [bodyweight, conditioning, stretches, homeUpper, homeLower, barbell];
 
 const merged = (key) => Object.assign({}, ...BATCHES.map((b) => b[key] ?? {}));
 

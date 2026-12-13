@@ -9,6 +9,7 @@
 // A plain field is mirrored to both sides; the A / B suffix sets one side.
 import { torsoDir, frontDir, chestOf } from './rig.js';
 import * as P from './props.js';
+import { BARBELL_ANIMS } from './animations/barbell.js';
 import { BODYWEIGHT_ANIMS } from './animations/bodyweight.js';
 import { CONDITIONING_ANIMS } from './animations/conditioning.js';
 import { HOME_LOWER_ANIMS } from './animations/home-lower.js';
@@ -884,4 +885,4 @@ const GYM = {
   },
 };
 
-export const ANIMS = { ...GYM, ...BODYWEIGHT_ANIMS, ...CONDITIONING_ANIMS, ...STRETCH_ANIMS, ...HOME_UPPER_ANIMS, ...HOME_LOWER_ANIMS };
+export const ANIMS = { ...GYM, ...BODYWEIGHT_ANIMS, ...CONDITIONING_ANIMS, ...STRETCH_ANIMS, ...HOME_UPPER_ANIMS, ...HOME_LOWER_ANIMS, ...BARBELL_ANIMS };

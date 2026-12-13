@@ -123,7 +123,7 @@ export const traitsOf = (exId) => TRAITS[exId] ?? null;
 // How an exercise is done. Rules for health conditions, age and body size use these.
 const TAGGED = {
   // lying flat on the back
-  supine: ['flat-db-press', 'db-floor-press', 'db-floor-fly', 'db-pullover', 'hip-thrust', 'glute-bridge', 'single-leg-glute-bridge', 'db-glute-bridge', 'hamstring-walkout', 'dead-bug', 'crunch', 'bicycle-crunch', 'lying-leg-raise', 'knee-to-chest', 'figure-four-stretch', 'lying-hamstring-stretch'],
+  supine: ['barbell-bench-press', 'flat-db-press', 'db-floor-press', 'db-floor-fly', 'db-pullover', 'hip-thrust', 'glute-bridge', 'single-leg-glute-bridge', 'db-glute-bridge', 'hamstring-walkout', 'dead-bug', 'crunch', 'bicycle-crunch', 'lying-leg-raise', 'knee-to-chest', 'figure-four-stretch', 'lying-hamstring-stretch'],
   // lying face down, or the belly pressed against a pad
   prone: ['prone-w-raise', 'prone-lat-pull', 'reverse-snow-angel', 'superman', 'cobra-stretch', 'lying-leg-curl', 'back-extension', 'chest-supported-row'],
   // both feet leave the floor
@@ -131,15 +131,15 @@ const TAGGED = {
   // drives the heart rate up fast
   intense: ['mountain-climber', 'jumping-jack', 'high-knees'],
   // the head goes below the heart, or drops and rises a long way each rep
-  head_down: ['pike-push-up', 'back-extension', 'child-pose', 'good-morning', 'rdl', 'db-romanian-deadlift'],
+  head_down: ['pike-push-up', 'back-extension', 'child-pose', 'good-morning', 'rdl', 'db-romanian-deadlift', 'barbell-deadlift'],
   // hanging from, or held up by, the arms
-  hang: ['hanging-knee-raise', 'dips'],
+  hang: ['hanging-knee-raise', 'dips', 'pull-up'],
   // hard on the abdominal wall
   belly_load: ['crunch', 'bicycle-crunch', 'lying-leg-raise', 'hanging-knee-raise', 'plank', 'mountain-climber', 'push-up', 'close-push-up', 'pike-push-up', 'superman'],
   // a fall is possible
   balance: ['bulgarian-split-squat', 'step-up', 'reverse-lunge', 'standing-quad-stretch', 'high-knees'],
   // the arms carry most of the bodyweight
-  body_lift: ['push-up', 'close-push-up', 'pike-push-up', 'dips', 'bench-dip', 'hanging-knee-raise', 'mountain-climber'],
+  body_lift: ['pull-up', 'push-up', 'close-push-up', 'pike-push-up', 'dips', 'bench-dip', 'hanging-knee-raise', 'mountain-climber'],
 };
 
 export const TAGS = Object.keys(TAGGED);

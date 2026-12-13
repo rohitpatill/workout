@@ -103,7 +103,7 @@ const EACH_SIDE = ['one-arm-db-row', 'side-plank', 'dead-bug', 'bird-dog', 'pall
 const EACH_LEG = ['bulgarian-split-squat', 'reverse-lunge', 'step-up', 'single-leg-glute-bridge', 'side-lying-leg-raise', 'donkey-kick'];
 // Bodyweight moves a beginner can do well, and ones that need a base of strength first.
 const BEGINNER_FRIENDLY = ['incline-push-up', 'bodyweight-squat', 'glute-bridge', 'step-up', 'crunch', 'good-morning'];
-const NEEDS_STRENGTH = ['pike-push-up', 'dips', 'hanging-knee-raise', 'bench-dip', 'single-leg-glute-bridge', 'close-push-up', 'hamstring-walkout'];
+const NEEDS_STRENGTH = ['pike-push-up', 'dips', 'hanging-knee-raise', 'bench-dip', 'single-leg-glute-bridge', 'close-push-up', 'hamstring-walkout', 'pull-up'];
 // The gentlest version of a movement: first choice for someone who needs it, last otherwise.
 const EASY_VERSIONS = ['wall-push-up', 'wall-slide'];
 // When a day's own exercises are ruled out, it is filled from these roles, in this order.
@@ -120,7 +120,7 @@ const COOLDOWN = {
   legs: ['hip-flexor-stretch', 'figure-four-stretch', 'lying-hamstring-stretch'],
 };
 // Loaded hip hinges: with a back history the weight is never raised inside a session.
-const HINGE_LIFTS = ['rdl', 'db-romanian-deadlift'];
+const HINGE_LIFTS = ['rdl', 'db-romanian-deadlift', 'barbell-deadlift'];
 const TWO_SIDED_STRETCHES = ['child-pose', 'chest-opener', 'cobra-stretch'];
 const AREA_NAME = { lower_back: 'lower back', neck: 'neck', shoulder: 'shoulder', elbow: 'elbow', wrist: 'wrist', hip: 'hip', knee: 'knee', ankle: 'ankle' };
 
@@ -207,6 +207,8 @@ function score(exId, index, a, usedThisWeek) {
   if (a.age >= 60 && hasTag(exId, 'balance')) s -= 2;
   // Someone past the beginner stage progresses better with a weight they can increase.
   if (a.experience !== 'new' && t.needs !== 'none') s += 2.5;
+  // Someone training regularly gets the barbell lift as the first choice for its movement.
+  if (a.experience === 'active' && t.technical) s += 0.8;
   s -= 2 * (usedThisWeek[exId] ?? 0);
   return s;
 }
@@ -262,6 +264,7 @@ function prescription(exId, a, compoundsSoFar) {
       reps = back ? '10–12' : legs ? (beginner ? '10–12' : level === 'some' ? '12–15' : '15–20') : beginner ? '6–10' : level === 'some' ? '8–15' : '12–20';
       if (exId === 'glute-bridge') reps = '12–15';
       if (exId === 'dips') reps = '6–10';
+      if (exId === 'pull-up') reps = '5–10';
       if (tail) reps = legs ? (beginner ? '8–10' : '10–12') : reps;
       reps += tail;
       rest = 75;
@@ -320,7 +323,7 @@ export function scaledLoad(exId, a) {
   if (HINGE_LIFTS.includes(exId) && a.injuries.some((i) => i.area === 'lower_back')) {
     out.hold = true;
     out.note = 'Add 5 kg a week only if there was no pain during the lift and none the next morning.';
-  } else if (base.note && !HINGE_LIFTS.includes(exId)) out.note = base.note;
+  } else if (base.note && (!HINGE_LIFTS.includes(exId) || exId === 'barbell-deadlift')) out.note = base.note;
   return out;
 }
 
