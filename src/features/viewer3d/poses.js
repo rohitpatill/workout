@@ -11,6 +11,8 @@ import { torsoDir, frontDir, chestOf } from './rig.js';
 import * as P from './props.js';
 import { BODYWEIGHT_ANIMS } from './animations/bodyweight.js';
 import { CONDITIONING_ANIMS } from './animations/conditioning.js';
+import { HOME_LOWER_ANIMS } from './animations/home-lower.js';
+import { HOME_UPPER_ANIMS } from './animations/home-upper.js';
 import { STRETCH_ANIMS } from './animations/stretches.js';
 import { FRONT, L, ON_FLOOR, QUARTER, SEATED_FEET, SIDE, add, allFours, armFK, norm, plankBody, rad, sh } from './pose-kit.js';
 
@@ -882,4 +884,4 @@ const GYM = {
   },
 };
 
-export const ANIMS = { ...GYM, ...BODYWEIGHT_ANIMS, ...CONDITIONING_ANIMS, ...STRETCH_ANIMS };
+export const ANIMS = { ...GYM, ...BODYWEIGHT_ANIMS, ...CONDITIONING_ANIMS, ...STRETCH_ANIMS, ...HOME_UPPER_ANIMS, ...HOME_LOWER_ANIMS };

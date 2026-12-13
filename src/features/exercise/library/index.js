@@ -3,9 +3,11 @@
 // it here and add it to the list.
 import { BATCH as bodyweight } from './bodyweight.js';
 import { BATCH as conditioning } from './conditioning.js';
+import { BATCH as homeLower } from './home-lower.js';
+import { BATCH as homeUpper } from './home-upper.js';
 import { BATCH as stretches } from './stretches.js';
 
-const BATCHES = [bodyweight, conditioning, stretches];
+const BATCHES = [bodyweight, conditioning, stretches, homeUpper, homeLower];
 
 const merged = (key) => Object.assign({}, ...BATCHES.map((b) => b[key] ?? {}));
 
