@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Mannequin, PropPool } from './rig.js';
 import { Human, loadHuman } from './human.js';
+import { figureChoice } from './figure-setting.js';
 import { ANIMS } from './poses.js';
 import { ctx as propCtx } from './props.js';
 
@@ -132,7 +133,7 @@ function buildStage(renderer) {
 // Realistic figure if the model loads, the simple mannequin if it does not.
 async function loadFigure() {
   try {
-    return new Human(await loadHuman());
+    return new Human(await loadHuman(sheetFigure ?? figureChoice()));
   } catch (err) {
     console.warn('Human model failed to load, using the simple mannequin.', err);
     return new Mannequin();
@@ -161,6 +162,11 @@ function phaseAt(time) {
   if (x < CYCLE.down) return { t: 1 - ease(x / CYCLE.down), phase: 1 };
   return { t: 0, phase: 1 };
 }
+
+let sheetFigure = null;
+const setFigureForSheet = (kind) => {
+  sheetFigure = kind;
+};
 
 const NOOP = { dispose() {}, setPlaying() {}, setSpeed() {}, resetView() {}, setView() {}, zoom() {}, setFull() {} };
 
@@ -299,6 +305,7 @@ export function createViewer(container, animKey, { highlight = [], onPhase } = {
 // Renders still frames of animations for the #/debug contact sheet. view can override the
 // camera: { cam: [x,y,z], look: [x,y,z] | 'hand', fov }.
 export async function renderSheet(keys, size = 260, times = null, view = {}) {
+  if (view.figure) setFigureForSheet(view.figure);
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setSize(size, size);
   setupRenderer(renderer);

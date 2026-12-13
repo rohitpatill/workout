@@ -11,6 +11,8 @@ import { onboardingView } from '../features/onboarding/onboarding.view.js';
 import { clearPlans, loadPlans, plansState, useBuiltInPlan } from '../features/workout/plans.api.js';
 import { hasPlan } from '../features/workout/plan.js';
 import { saveGeneratedPlan } from '../features/generator/generate.js';
+import { fitnessProfile } from '../features/onboarding/onboarding.api.js';
+import { setDefaultFigure } from '../features/viewer3d/figure-setting.js';
 import { ROUTES, TABS } from './routes.js';
 
 const app = document.getElementById('app');
@@ -69,6 +71,7 @@ function route() {
     cleanup = onboardingView(view, { onDone: buildFirstPlan }) ?? null;
     return;
   }
+  setDefaultFigure(fitnessProfile()?.sex);
   for (const [re, fn, tab] of ROUTES) {
     const m = path.match(re);
     if (!m) continue;

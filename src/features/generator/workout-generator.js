@@ -2,7 +2,8 @@
 // answers always give the same plan. Pure functions only, so they can be tested in Node.
 //
 // Rules, in order:
-//   1. Days per week picks the split (full body / upper-lower / push-pull-legs).
+//   1. Days per week picks the split (full body / upper-lower / push-pull-legs). A focus
+//      on the lower or upper body gives that half more days, or puts it first.
 //   2. Session length picks how many exercises a day gets.
 //   3. Each day is a list of roles ("squat", "row", ...); for each role the best available
 //      exercise is chosen: it must fit the equipment, must not load an area marked
@@ -30,6 +31,21 @@ const TEMPLATES = {
   legs: ['Legs and core', ['squat', 'single_leg', 'hamstring', 'glute', 'quad_iso', 'calf', 'core', 'core']],
 };
 
+// The same full-body sessions with the emphasised half of the body moved to the front, so
+// it is done fresh and survives when a short session trims the list.
+const FOCUS_TEMPLATES = {
+  lower: {
+    full_a: ['Full body A', ['squat', 'glute', 'push', 'hamstring', 'row', 'single_leg', 'core', 'press_overhead']],
+    full_b: ['Full body B', ['single_leg', 'hinge', 'pull_down', 'glute', 'push_incline', 'quad_iso', 'core', 'delt_side']],
+    full_c: ['Full body C', ['squat', 'hamstring', 'row', 'glute', 'push', 'calf', 'core', 'delt_rear']],
+  },
+  upper: {
+    full_a: ['Full body A', ['push', 'row', 'squat', 'press_overhead', 'biceps', 'glute', 'triceps', 'core']],
+    full_b: ['Full body B', ['pull_down', 'push_incline', 'single_leg', 'delt_side', 'triceps', 'hinge', 'biceps', 'core']],
+    full_c: ['Full body C', ['row', 'push', 'squat', 'delt_rear', 'biceps', 'hamstring', 'triceps', 'core']],
+  },
+};
+
 // [weekday, template] for each number of training days.
 const SPLITS = {
   2: [[1, 'full_a'], [4, 'full_b']],
@@ -37,6 +53,20 @@ const SPLITS = {
   4: [[1, 'upper'], [2, 'lower'], [4, 'upper'], [5, 'lower']],
   5: [[1, 'push'], [2, 'pull'], [3, 'legs'], [5, 'upper'], [6, 'lower']],
   6: [[1, 'push'], [2, 'pull'], [3, 'legs'], [4, 'push'], [5, 'pull'], [6, 'legs']],
+};
+
+// With four or more days the emphasis comes from giving that half of the body more days.
+const FOCUS_SPLITS = {
+  lower: {
+    4: [[1, 'legs'], [2, 'upper'], [4, 'lower'], [5, 'full_a']],
+    5: [[1, 'legs'], [2, 'upper'], [3, 'lower'], [5, 'upper'], [6, 'legs']],
+    6: [[1, 'legs'], [2, 'upper'], [3, 'lower'], [4, 'pull'], [5, 'legs'], [6, 'full_a']],
+  },
+  upper: {
+    4: [[1, 'push'], [2, 'lower'], [4, 'pull'], [5, 'upper']],
+    5: [[1, 'push'], [2, 'pull'], [3, 'legs'], [5, 'push'], [6, 'pull']],
+    6: [[1, 'push'], [2, 'pull'], [3, 'legs'], [4, 'upper'], [5, 'push'], [6, 'pull']],
+  },
 };
 
 const EXERCISES_PER_SESSION = { 30: 4, 45: 5, 60: 7, 90: 8 };
@@ -221,12 +251,13 @@ function notes(a) {
 }
 
 export function generateWorkout(a) {
-  const split = SPLITS[a.days_per_week];
+  const focus = a.focus ?? 'balanced';
+  const split = FOCUS_SPLITS[focus]?.[a.days_per_week] ?? SPLITS[a.days_per_week];
   const limit = EXERCISES_PER_SESSION[a.session_minutes];
   const usedThisWeek = {};
   const seen = {};
   const days = split.map(([dow, key]) => {
-    const [title, roles] = TEMPLATES[key];
+    const [title, roles] = FOCUS_TEMPLATES[focus]?.[key] ?? TEMPLATES[key];
     const usedToday = new Set();
     const items = [];
     let compounds = 0;

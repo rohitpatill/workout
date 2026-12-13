@@ -1,5 +1,6 @@
 import { targets } from '../diet/diet.js';
 import { days } from '../workout/plan.js';
+import { FIGURE_CHOICES, chooseFigure, figureChoice } from '../viewer3d/figure-setting.js';
 import { dateKey, body, addBody, removeBody, trainedDates, exportData, importData } from '../../shared/store.js';
 import { ICON, esc, fmtShort } from '../../shared/ui.js';
 import { authEnabled, currentProfile, isAdmin, signOut } from '../auth/auth.js';
@@ -82,6 +83,11 @@ export function progressView(root) {
           : ''
       }
       ${authEnabled ? `<a class="card link" href="#/profile"><div class="row"><div><h3>Your profile</h3><p class="small muted">Goal, schedule, equipment, injuries and food. Change your answers any time.</p></div>${ICON.chev}</div></a>` : ''}
+      <div class="card">
+        <h3>3D figure</h3>
+        <p class="small muted">Which body the exercise demos use.</p>
+        <div class="chips">${FIGURE_CHOICES.map(([kind, text]) => `<button class="chip ${figureChoice() === kind ? 'on' : ''}" data-figure="${kind}" aria-pressed="${figureChoice() === kind}">${text}</button>`).join('')}</div>
+      </div>
       <a class="card link" href="#/notice"><div class="row"><div><h3>About this plan</h3><p class="small muted">Made with AI, not medical advice. Read the full notice.</p></div>${ICON.chev}</div></a>
       <div class="card">
         <h3>Backup</h3>
@@ -108,6 +114,14 @@ export function progressView(root) {
         removeBody(del.dataset.del);
         paint();
       }
+      return;
+    }
+    const figure = e.target.closest('[data-figure]');
+    if (figure) {
+      chooseFigure(figure.dataset.figure);
+      const y = window.scrollY;
+      paint();
+      window.scrollTo(0, y);
       return;
     }
     if (e.target.closest('[data-a="signout"]')) {

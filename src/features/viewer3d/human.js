@@ -1,6 +1,6 @@
 // Skinned human figure. Takes the same pose targets as the stick mannequin in rig.js
 // (pelvis, lean, hand / foot targets, pole hints) and retargets them onto the skeleton of
-// public/models/athlete.glb: torso bones follow the lean, arms and legs are solved with
+// a model in public/models (male or female, same skeleton): torso bones follow the lean, arms and legs are solved with
 // two-bone IK from the model's real joint positions, and each bone is oriented by mapping
 // its rest frame (bone direction + hinge axis) onto the solved frame.
 import * as THREE from 'three';
@@ -85,8 +85,12 @@ const SKIN = [0.4, 0.43, 0.49];
 const SHORTS = [0.016, 0.018, 0.024];
 const HOT = [1.0, 0.17, 0.03];
 
-function prepare(gltf, normalMap) {
-  const scene = gltf.scene;
+// Reference limb lengths (the male model). Animations are written for these, so another
+// body is scaled up just enough that its arms and legs are at least this long; any extra
+// length is absorbed by a slightly bent elbow or knee.
+const REFERENCE = { leg: 0.8876, arm: 0.4947, hand: 0.115 };
+
+function readRest(scene, scale = 1) {
   scene.updateMatrixWorld(true);
   const rest = {};
   scene.traverse((o) => {
@@ -95,17 +99,21 @@ function prepare(gltf, normalMap) {
       q: o.getWorldQuaternion(new THREE.Quaternion()),
       p: o.getWorldPosition(V()),
       lq: o.quaternion.clone(),
-      lp: o.position.clone(),
+      lp: o.position.clone().multiplyScalar(scale), // local offset in world units
     };
   });
-  const P = (n) => rest[n].p;
-  const dims = {
-    upper: P('lowerarm_l').distanceTo(P('upperarm_l')),
-    fore: P('hand_l').distanceTo(P('lowerarm_l')),
-    thigh: P('calf_l').distanceTo(P('thigh_l')),
-    calf: P('foot_l').distanceTo(P('calf_l')),
-    hipMid: P('thigh_l').clone().add(P('thigh_r')).multiplyScalar(0.5),
-  };
+  return rest;
+}
+
+function prepare(gltf, normalMap, figure) {
+  const scene = gltf.scene;
+  // Muscle regions are worked out on the model as authored, before any scaling.
+  let rest = readRest(scene);
+  let P = (n) => rest[n].p;
+  let dims = { hipMid: P('thigh_l').clone().add(P('thigh_r')).multiplyScalar(0.5) };
+  const leg = P('calf_l').distanceTo(P('thigh_l')) + P('foot_l').distanceTo(P('calf_l'));
+  const arm = P('lowerarm_l').distanceTo(P('upperarm_l')) + P('hand_l').distanceTo(P('lowerarm_l'));
+  const scale = Math.max(1, REFERENCE.leg / leg, REFERENCE.arm / arm);
 
   let body = null;
   scene.traverse((o) => {
@@ -125,7 +133,7 @@ function prepare(gltf, normalMap) {
   const names = body.skeleton.bones.map((b) => b.name);
   const n = pos.count;
   const regions = Object.fromEntries(REGIONS.map((r) => [r, new Float32Array(n)]));
-  const shorts = new Float32Array(n);
+  const shorts = new Float32Array(n); // clothing: shorts, plus a top on the female figure
   const yHip = dims.hipMid.y;
   const ySh = P('upperarm_l').y;
   const shL = P('upperarm_l');
@@ -153,6 +161,12 @@ function prepare(gltf, normalMap) {
     regions.legs[i] = g('thigh') * (1 - glute);
     regions.calves[i] = g('calf');
     shorts[i] = Math.min(1, g('pelvis') + g('thigh') + g('spine')) * smooth(yHip - 0.24, yHip - 0.225, p.y) * (1 - smooth(yHip + 0.065, yHip + 0.08, p.y));
+    if (figure.top) {
+      // Everything on the trunk in a band across the chest and back, arms excluded.
+      const notArm = 1 - Math.min(1, g('upperarm') + g('lowerarm') + g('hand'));
+      const band = notArm * smooth(ySh - 0.3, ySh - 0.285, p.y) * (1 - smooth(ySh - 0.07, ySh - 0.055, p.y));
+      shorts[i] = Math.max(shorts[i], band);
+    }
   }
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
   geo.userData.regions = regions;
@@ -163,22 +177,43 @@ function prepare(gltf, normalMap) {
   scene.traverse((o) => {
     if (o.isSkinnedMesh) o.material = o === body ? skin : dark;
   });
+
+  // Now size the figure and take the measurements the solver uses.
+  scene.scale.setScalar(scale);
+  rest = readRest(scene, scale);
+  P = (n) => rest[n].p;
+  dims = {
+    upper: P('lowerarm_l').distanceTo(P('upperarm_l')),
+    fore: P('hand_l').distanceTo(P('lowerarm_l')),
+    thigh: P('calf_l').distanceTo(P('thigh_l')),
+    calf: P('foot_l').distanceTo(P('calf_l')),
+    hipMid: P('thigh_l').clone().add(P('thigh_r')).multiplyScalar(0.5),
+    scale,
+    // Hand size relative to the reference, for where a handle sits in the palm.
+    hand: P('middle_01_l').distanceTo(P('hand_l')) / REFERENCE.hand,
+  };
   return { scene, rest, dims, bodyName: body.name, materials: [skin, dark] };
 }
 
-let cache = null;
-export function loadHuman() {
-  cache ??= (async () => {
+export const FIGURES = {
+  male: { model: 'athlete.glb', normal: 'athlete-normal.webp', top: false },
+  female: { model: 'athlete-female.glb', normal: 'athlete-female-normal.webp', top: true },
+};
+
+const cache = {};
+export function loadHuman(kind = 'male') {
+  const figure = FIGURES[kind] ?? FIGURES.male;
+  cache[kind] ??= (async () => {
     const base = import.meta.env.BASE_URL + 'models/';
-    const [gltf, normalMap] = await Promise.all([new GLTFLoader().loadAsync(base + 'athlete.glb'), new THREE.TextureLoader().loadAsync(base + 'athlete-normal.webp')]);
+    const [gltf, normalMap] = await Promise.all([new GLTFLoader().loadAsync(base + figure.model), new THREE.TextureLoader().loadAsync(base + figure.normal)]);
     normalMap.flipY = false;
     normalMap.colorSpace = THREE.NoColorSpace;
     normalMap.anisotropy = 4;
-    const template = prepare(gltf, normalMap);
+    const template = prepare(gltf, normalMap, figure);
     if (import.meta.env.DEV) window.__human = template;
     return template;
   })();
-  return cache;
+  return cache[kind];
 }
 
 // ---------- figure ----------
@@ -231,16 +266,17 @@ export class Human {
   _thumb(sfx, s, gr, curl) {
     const key = `${sfx}|${gr}|${curl.toFixed(2)}`;
     if (this.thumbCache.has(key)) return this.thumbCache.get(key);
-    const { rest } = this.t;
+    const { rest, dims } = this.t;
+    const k0 = dims.hand;
     const names = [1, 2, 3, 4].map((j) => (j < 4 ? `thumb_0${j}_${sfx}` : `thumb_04_leaf_${sfx}`));
     const hand = rest[`hand_${sfx}`];
-    const centre = V(s * GRIP_ALONG, -(GRIP_DROP + gr), 0).add(hand.p);
-    const rho = gr + 0.014;
+    const centre = V(s * GRIP_ALONG * k0, -(GRIP_DROP * k0 + gr), 0).add(hand.p);
+    const rho = gr + 0.014 * k0;
     const around = (deg, z) => {
       const a = (deg * Math.PI) / 180;
       return V(centre.x - s * rho * Math.cos(a), centre.y - rho * Math.sin(a), hand.p.z + z);
     };
-    const aims = [around(-15, 0.05), around(65, 0.058), around(140, 0.064)];
+    const aims = [around(-15, 0.05 * k0), around(65, 0.058 * k0), around(140, 0.064 * k0)];
     const out = [];
     let R = new THREE.Quaternion();
     let p = rest[names[0]].p.clone();
@@ -312,7 +348,7 @@ export class Human {
     this._fk('neck_01', 'spine_03');
     this._fk('Head', 'neck_01');
 
-    this.b.pelvis.position.copy(pos.pelvis).sub(pos.root).applyQuaternion(W.root.clone().invert());
+    this.b.pelvis.position.copy(pos.pelvis).sub(pos.root).applyQuaternion(W.root.clone().invert()).divideScalar(dims.scale);
     this._applyLocal('pelvis', 'root');
     this._applyLocal('spine_01', 'pelvis');
     this._applyLocal('spine_02', 'spine_01');
@@ -335,8 +371,8 @@ export class Human {
       const grip = pick('grip') ?? 0;
       // A closed hand holds its handle under the knuckles; an open hand rests on the palm.
       const holding = curl > 0.5;
-      const along = holding ? GRIP_ALONG : PALM_ALONG;
-      const off = holding ? GRIP_DROP + gr : 0;
+      const along = (holding ? GRIP_ALONG : PALM_ALONG) * dims.hand;
+      const off = holding ? GRIP_DROP * dims.hand + gr : 0;
       const s0 = s > 0 ? Y : Y.clone().negate();
       const pu = R0(N('lowerarm')).clone().sub(R0(N('upperarm')));
       const pf = R0(N('hand')).clone().sub(R0(N('lowerarm')));

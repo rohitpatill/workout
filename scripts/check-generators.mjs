@@ -19,8 +19,8 @@ for (const days_per_week of [2, 3, 4, 5, 6])
       for (const experience of ['new', 'some', 'returning', 'active'])
         for (const sex of ['male', 'female', 'unspecified'])
           for (const injuries of [[], [{ area: 'knee', side: 'left', status: 'painful' }], [{ area: 'lower_back', status: 'cleared' }], [{ area: 'shoulder', side: 'both', status: 'painful' }, { area: 'wrist', side: 'right', status: 'mild' }]])
-            for (const goal of ['fat_loss', 'muscle_gain']) {
-              const a = { ...base, days_per_week, session_minutes, equipment, experience, sex, injuries, goal, weight_kg: sex === 'female' ? 60 : 85 };
+            for (const [goal, focus] of [['fat_loss', 'balanced'], ['muscle_gain', 'lower'], ['muscle_gain', 'upper'], ['general_fitness', 'lower']]) {
+              const a = { ...base, days_per_week, session_minutes, equipment, experience, sex, injuries, goal, focus, weight_kg: sex === 'female' ? 60 : 85 };
               const w = generateWorkout(a);
               n++;
               const painful = injuries.filter((i) => i.status === 'painful').map((i) => i.area);
@@ -39,6 +39,13 @@ for (const days_per_week of [2, 3, 4, 5, 6])
               for (const i of w.warmup) check(!stressOf(i.ex).some((s) => painful.includes(s)), `painful area in warm-up: ${i.ex}`, a);
               for (const [ex, l] of Object.entries(w.loads)) if (l.kg) check(l.kg[0] >= 0 && l.kg[1] > l.kg[0] && l.kg[1] <= 200, `bad load ${ex} ${l.kg}`, a);
               check(w.days.length <= days_per_week, 'too many days', a);
+              if (equipment === 'gym' && !painful.length && focus !== 'balanced') {
+                const LOWER = ['squat', 'single_leg', 'quad_iso', 'hamstring', 'hinge', 'glute', 'calf'];
+                const UPPER = ['push', 'push_incline', 'fly', 'press_overhead', 'pull_down', 'row', 'delt_side', 'delt_rear', 'biceps', 'triceps'];
+                const count = (roles) => w.days.flatMap((d) => d.items).filter((i) => roles.includes(traitsOf(i.ex).role)).length;
+                const [more, less] = focus === 'lower' ? [count(LOWER), count(UPPER)] : [count(UPPER), count(LOWER)];
+                check(more >= less, `focus ${focus} not reflected (${more} vs ${less})`, a);
+              }
               if (equipment === 'gym' && !painful.length) check(w.days.length === days_per_week && w.days.every((d) => d.items.length >= Math.min(4, LIMIT[session_minutes])), 'thin gym day', a);
             }
 

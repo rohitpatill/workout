@@ -77,6 +77,16 @@ export const STEPS = [
           ['general_fitness', 'General fitness', 'Feel and move better'],
         ],
       },
+      {
+        key: 'focus',
+        type: 'choice',
+        label: 'Where do you want the most work?',
+        options: [
+          ['balanced', 'Whole body, evenly'],
+          ['lower', 'Legs and glutes'],
+          ['upper', 'Chest, back, shoulders and arms'],
+        ],
+      },
       { key: 'target_weight_kg', type: 'number', label: 'Target weight', unit: 'kg', min: 30, max: 250, step: 0.1, optional: true },
       { key: 'timeline_months', type: 'choice', label: 'Time frame', numeric: true, inline: true, options: [[3, '3 months'], [6, '6 months'], [12, '1 year']] },
     ],
@@ -154,4 +164,4 @@ export const STEPS = [
   },
 ];
 
-export const DEFAULTS = { injuries: [], health_flags: [], food_avoid: [] };
+export const DEFAULTS = { focus: 'balanced', injuries: [], health_flags: [], food_avoid: [] };
