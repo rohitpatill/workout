@@ -67,3 +67,22 @@ export async function activatePlan(userId, planId) {
   await callFunction('activate_plan', { p_plan: planId });
   await loadPlans(userId);
 }
+
+/** One plan with its contents. */
+export async function getPlan(planId) {
+  const { data, error } = await cloud.from('plans').select('id, name, source, is_active, data').eq('id', planId).single();
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export async function updatePlan(userId, planId, { name, data }) {
+  const { error } = await cloud.from('plans').update({ name, data }).eq('id', planId);
+  if (error) throw new Error(error.message);
+  await loadPlans(userId);
+}
+
+export async function deletePlan(userId, planId) {
+  const { error } = await cloud.from('plans').delete().eq('id', planId);
+  if (error) throw new Error(error.message);
+  await loadPlans(userId);
+}

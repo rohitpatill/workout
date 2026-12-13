@@ -30,7 +30,7 @@ export function todayView(root) {
           <div class="row small"><span>${done} of ${total} sets done</span><b class="accent">${done === 0 ? 'Start' : done >= total ? 'Finished' : 'Continue'}</b></div>
         </a>`;
     } else if (!hasPlan()) {
-      workout = `<div class="card"><div class="eyebrow">Workout</div><h2>No plan yet</h2><p class="muted">Your account does not have a workout plan yet. Plan creation is coming soon.</p></div>`;
+      workout = `<div class="card"><div class="eyebrow">Workout</div><h2>No plan yet</h2><p class="muted">Your account does not have a workout plan yet.</p><a class="btn" href="#/plans">Create a plan</a></div>`;
     } else {
       workout = `<div class="card"><div class="eyebrow">Rest</div><h2>Rest day</h2><p class="muted">Take a 30–40 minute walk. No gym today.</p></div>`;
     }

@@ -52,7 +52,8 @@ src/
     admin/             people and access management
     onboarding/        questionnaire (goal, schedule, equipment, injuries, food)
     today/
-    workout/           weekly plan, starting weights, weight suggestions
+    plans/             saved plans list and the plan builder
+    workout/           current plan, plan storage, starting weights, weight suggestions
     exercise/          exercise screen and instructions
     diet/
     progress/

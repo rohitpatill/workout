@@ -8,6 +8,8 @@ import { progressView } from '../features/progress/progress.view.js';
 import { adminView } from '../features/admin/admin.view.js';
 import { noticeView } from '../features/auth/gate.view.js';
 import { profileView } from '../features/onboarding/onboarding.view.js';
+import { plansView } from '../features/plans/plans.view.js';
+import { planEditorView } from '../features/plans/plan-editor.view.js';
 
 // Wraps a view that lives in a separately downloaded chunk.
 const lazy = (load, name) => (root, params, query) => {
@@ -28,6 +30,9 @@ export const ROUTES = [
   [/^\/plan$/, planView, 'workout'],
   [/^\/day\/([\w-]+)$/, dayView, 'workout'],
   [/^\/ex\/([\w-]+)$/, exerciseView, 'workout'],
+  [/^\/plans$/, plansView, 'workout'],
+  [/^\/plans\/(new)$/, planEditorView, 'workout'],
+  [/^\/plans\/(edit|copy)\/([\w-]+)$/, planEditorView, 'workout'],
   [/^\/diet$/, dietView, 'diet'],
   [/^\/progress$/, progressView, 'progress'],
   [/^\/admin$/, adminView, 'progress'],

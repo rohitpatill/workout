@@ -9,7 +9,8 @@ export function planView(root) {
   if (!hasPlan()) {
     root.innerHTML = `
       <header class="top"><div class="eyebrow">Workout</div><h1>Workout plan</h1></header>
-      <div class="card"><h2>No plan yet</h2><p class="muted">Your account does not have a workout plan yet. Plan creation is coming soon.</p></div>`;
+      <div class="card"><h2>No plan yet</h2><p class="muted">Your account does not have a workout plan yet. You can build one yourself.</p></div>
+      <a class="btn wide" href="#/plans">Create a plan</a>`;
     return;
   }
   const restDays = [1, 2, 3, 4, 5, 6, 0].filter((d) => !days().some((x) => x.dow === d)).length;
@@ -22,6 +23,7 @@ export function planView(root) {
       </a>`,
     ).join('')}
     <div class="card"><div class="eyebrow">Sun</div><h2>Rest</h2><p class="muted">30–40 minute walk.</p></div>
+    <a class="btn ghost wide" href="#/plans">Manage plans</a>
     ${notes().length ? `<div class="card note"><b>Rules</b><ul>${notes().map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div>` : ''}`;
 }
 
