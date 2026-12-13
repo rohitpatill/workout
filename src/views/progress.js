@@ -1,6 +1,7 @@
 import { TARGETS } from '../data/diet.js';
 import { dateKey, body, addBody, removeBody, trainedDates, exportData, importData } from '../store.js';
-import { esc, fmtShort } from '../ui.js';
+import { ICON, esc, fmtShort } from '../ui.js';
+import { authEnabled, currentProfile, isAdmin, signOut } from '../auth.js';
 
 function chart(entries) {
   if (entries.length < 2) return '<p class="muted small">Add at least two weigh-ins to see your trend.</p>';
@@ -70,6 +71,16 @@ export function progressView(root) {
               .join('')}</div>`
           : ''
       }
+      ${
+        authEnabled && currentProfile()
+          ? `<div class="card"><h3>Account</h3><div class="row account">
+              ${currentProfile().avatar_url ? `<img src="${esc(currentProfile().avatar_url)}" alt="" width="44" height="44" referrerpolicy="no-referrer" />` : ''}
+              <span class="grow"><b>${esc(currentProfile().full_name || 'Signed in')}</b><span class="small muted">${esc(currentProfile().email ?? '')}</span></span>
+              <button class="btn ghost" data-a="signout">Sign out</button></div>
+              ${isAdmin() ? '<a class="btn ghost wide" href="#/admin">Manage people and access</a>' : ''}</div>`
+          : ''
+      }
+      <a class="card link" href="#/notice"><div class="row"><div><h3>About this plan</h3><p class="small muted">Made with AI, not medical advice. Read the full notice.</p></div>${ICON.chev}</div></a>
       <div class="card">
         <h3>Backup</h3>
         <p class="small muted">Your data is stored only in this browser on this device. Export a backup now and then.</p>
@@ -95,6 +106,10 @@ export function progressView(root) {
         removeBody(del.dataset.del);
         paint();
       }
+      return;
+    }
+    if (e.target.closest('[data-a="signout"]')) {
+      signOut();
       return;
     }
     if (e.target.closest('[data-a="export"]')) {

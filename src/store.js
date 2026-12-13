@@ -1,7 +1,10 @@
 // All tracking data lives in localStorage on the device. Shape:
 // { days: { 'YYYY-MM-DD': { sets: { exId: [{ w, r, done }] }, meals: {}, supp: {}, water: 0 } },
 //   body: [{ d: 'YYYY-MM-DD', w: kg, waist: cm }] }
-const KEY = 'gym.v1';
+// Signed-out (or accounts switched off) uses the original key; each account gets its own.
+const LOCAL_KEY = 'gym.v1';
+const OWNER_KEY = 'gym.v1.owner';
+let KEY = LOCAL_KEY;
 
 function load() {
   try {
@@ -13,6 +16,22 @@ function load() {
 }
 
 let state = load();
+
+// Switch to an account's data. The first account to sign in on a device inherits the data
+// recorded there before accounts existed; the original copy is left in place.
+export function useAccount(userId) {
+  KEY = userId ? `${LOCAL_KEY}.${userId}` : LOCAL_KEY;
+  try {
+    const legacy = localStorage.getItem(LOCAL_KEY);
+    if (userId && legacy && !localStorage.getItem(KEY) && !localStorage.getItem(OWNER_KEY)) {
+      localStorage.setItem(KEY, legacy);
+      localStorage.setItem(OWNER_KEY, userId);
+    }
+  } catch {
+    /* storage unavailable */
+  }
+  state = load();
+}
 
 export function save() {
   try {

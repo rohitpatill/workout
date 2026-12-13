@@ -631,6 +631,130 @@ body.noscroll {
   font-size: 20px;
 }
 
+/* sign-in */
+#app.locked .tabs,
+#app.locked #dock {
+  display: none;
+}
+.login {
+  min-height: 80dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  padding: 0 8px;
+}
+.login h1 {
+  font-size: 40px;
+}
+.btn.google {
+  background: #fff;
+  color: #1f1f1f;
+  margin-top: 12px;
+  min-height: 52px;
+  gap: 12px;
+}
+.btn:disabled {
+  opacity: 0.6;
+}
+.account img {
+  border-radius: 50%;
+  flex: none;
+}
+
+.gate {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: calc(16px + env(safe-area-inset-top)) 4px 24px;
+  min-height: 80dvh;
+  justify-content: center;
+}
+.notice-point {
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.notice-point p {
+  font-size: 14px;
+  color: #c4cad6;
+}
+.card.notice {
+  background: none;
+  padding: 0;
+}
+.check {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #1d1a17;
+  box-shadow: inset 3px 0 0 var(--accent);
+  font-size: 15px;
+  cursor: pointer;
+}
+.check input {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  margin: 1px 0 0;
+  accent-color: var(--accent);
+}
+.linkish {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  min-height: 32px;
+}
+.gate-account {
+  text-align: center;
+}
+
+/* admin */
+.users {
+  padding: 4px 16px;
+  gap: 0;
+}
+.user {
+  padding: 12px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.user + .user {
+  border-top: 1px solid var(--line);
+}
+.user img,
+.user .avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--surface2);
+}
+.user-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.btn.danger {
+  color: #ff7b7b;
+}
+.tag {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 99px;
+  padding: 1px 7px;
+  margin-left: 4px;
+  vertical-align: middle;
+}
+
 /* bottom dock: rest timer + tabs */
 #dock {
   position: fixed;
