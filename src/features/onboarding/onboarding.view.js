@@ -169,8 +169,8 @@ export function onboardingView(root, { editing = false, onDone } = {}) {
       message = '';
       paint();
       try {
-        await saveFitnessProfile(a, user().id);
-        onDone?.();
+        const saved = await saveFitnessProfile(a, user().id);
+        await onDone?.(saved);
       } catch (err) {
         saving = false;
         message = `Could not save: ${err.message}`;
@@ -187,12 +187,3 @@ export function onboardingView(root, { editing = false, onDone } = {}) {
     root.onclick = root.oninput = null;
   };
 }
-
-// #/profile: edit the answers later.
-export const profileView = (root) =>
-  onboardingView(root, {
-    editing: true,
-    onDone: () => {
-      location.hash = '#/progress';
-    },
-  });

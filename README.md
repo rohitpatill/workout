@@ -20,6 +20,7 @@ npm install
 npm run dev         # http://localhost:5180, with sign-in if .env.local is filled in
 npm run dev:local   # http://localhost:5181, no sign-in, single local user
 npm run build       # production build in dist/
+npm run check       # runs the plan and diet generators over thousands of profiles
 ```
 
 To use it on a phone, connect the phone to the same Wi-Fi and open the "Network" address printed in the terminal.
@@ -53,6 +54,7 @@ src/
     onboarding/        questionnaire (goal, schedule, equipment, injuries, food)
     today/
     plans/             saved plans list and the plan builder
+    generator/         builds a workout plan and a diet from the profile answers, by fixed rules
     workout/           current plan, plan storage, starting weights, weight suggestions
     exercise/          exercise screen and instructions
     diet/

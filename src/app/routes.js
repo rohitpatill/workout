@@ -7,7 +7,9 @@ import { dietView } from '../features/diet/diet.view.js';
 import { progressView } from '../features/progress/progress.view.js';
 import { adminView } from '../features/admin/admin.view.js';
 import { noticeView } from '../features/auth/gate.view.js';
-import { profileView } from '../features/onboarding/onboarding.view.js';
+import { onboardingView } from '../features/onboarding/onboarding.view.js';
+import { afterProfileEdit } from '../features/generator/generate.js';
+import { user } from '../features/auth/auth.js';
 import { plansView } from '../features/plans/plans.view.js';
 import { planEditorView } from '../features/plans/plan-editor.view.js';
 
@@ -23,6 +25,17 @@ const lazy = (load, name) => (root, params, query) => {
     cleanup?.();
   };
 };
+
+// Editing the profile answers later. A generated plan in use is rebuilt only if the person
+// agrees; see afterProfileEdit.
+const profileView = (root) =>
+  onboardingView(root, {
+    editing: true,
+    onDone: async (answers) => {
+      await afterProfileEdit(user().id, answers);
+      location.hash = '#/progress';
+    },
+  });
 
 // [pattern, view, tab to highlight]
 export const ROUTES = [

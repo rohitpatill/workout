@@ -30,6 +30,9 @@ export const plansState = () => (!cloudEnabled ? 'off' : list === undefined && !
 export const savedPlans = () => list ?? [];
 export const activePlanInfo = () => savedPlans().find((p) => p.is_active) ?? null;
 
+/** True for the built-in plan (no accounts) and for a hand-made original plan. */
+export const followingOriginalPlan = () => !cloudEnabled || activePlanInfo()?.source === 'original';
+
 /** Without accounts the app always shows the built-in plan. */
 export function useBuiltInPlan() {
   setCurrentPlan(DEFAULT_PLAN);

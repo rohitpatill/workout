@@ -1,4 +1,4 @@
-import { TARGETS } from '../diet/diet.js';
+import { targets } from '../diet/diet.js';
 import { dateKey, body, addBody, removeBody, trainedDates, exportData, importData } from '../../shared/store.js';
 import { ICON, esc, fmtShort } from '../../shared/ui.js';
 import { authEnabled, currentProfile, isAdmin, signOut } from '../auth/auth.js';
@@ -9,16 +9,16 @@ function chart(entries) {
   const H = 150;
   const pad = 26;
   const ws = entries.map((e) => e.w);
-  const lo = Math.min(...ws, TARGETS.weightGoal[0]) - 1;
-  const hi = Math.max(...ws, TARGETS.weightGoal[1]) + 1;
+  const lo = Math.min(...ws, targets().weightGoal[0]) - 1;
+  const hi = Math.max(...ws, targets().weightGoal[1]) + 1;
   const x = (i) => pad + (i / (entries.length - 1)) * (W - pad - 8);
   const y = (w) => 8 + ((hi - w) / (hi - lo)) * (H - 28);
   const pts = entries.map((e, i) => `${x(i).toFixed(1)},${y(e.w).toFixed(1)}`).join(' ');
   const last = entries.at(-1);
   return `
     <svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Weight trend from ${entries[0].w} to ${last.w} kg">
-      <rect x="${pad}" y="${y(TARGETS.weightGoal[1])}" width="${W - pad - 8}" height="${y(TARGETS.weightGoal[0]) - y(TARGETS.weightGoal[1])}" class="goal" />
-      <text x="${W - 10}" y="${y(TARGETS.weightGoal[1]) + 12}" text-anchor="end" class="lbl">goal ${TARGETS.weightGoal[0]}–${TARGETS.weightGoal[1]} kg</text>
+      <rect x="${pad}" y="${y(targets().weightGoal[1])}" width="${W - pad - 8}" height="${y(targets().weightGoal[0]) - y(targets().weightGoal[1])}" class="goal" />
+      <text x="${W - 10}" y="${y(targets().weightGoal[1]) + 12}" text-anchor="end" class="lbl">goal ${targets().weightGoal[0]}–${targets().weightGoal[1]} kg</text>
       <text x="2" y="${y(hi - 1) + 4}" class="lbl">${Math.round(hi - 1)}</text>
       <text x="2" y="${y(lo + 1) + 4}" class="lbl">${Math.round(lo + 1)}</text>
       <polyline points="${pts}" class="line" />
@@ -44,7 +44,7 @@ export function progressView(root) {
     const thisWeek = trained.filter((d) => d >= weekStart()).length;
     const change = first && last ? +(last.w - first.w).toFixed(1) : null;
     root.innerHTML = `
-      <header class="top"><div class="eyebrow">Goal: ${TARGETS.weightGoal[0]}–${TARGETS.weightGoal[1]} kg</div><h1>Progress</h1></header>
+      <header class="top"><div class="eyebrow">Goal: ${targets().weightGoal[0]}–${targets().weightGoal[1]} kg</div><h1>Progress</h1></header>
       <div class="stats">
         <div class="card"><b>${last ? last.w : '–'}</b><span>kg now</span></div>
         <div class="card"><b>${change === null ? '–' : (change > 0 ? '+' : '') + change}</b><span>kg change</span></div>

@@ -1,5 +1,6 @@
 import { days, dayByDow, hasPlan } from '../workout/plan.js';
-import { MEALS, TARGETS } from '../diet/diet.js';
+import { followingOriginalPlan } from '../workout/plans.api.js';
+import { meals, targets } from '../diet/diet.js';
 import { dateKey, dayLog, peekDay, doneCount, body, addBody, save } from '../../shared/store.js';
 import { fmtDate, bar, ICON, esc } from '../../shared/ui.js';
 
@@ -13,7 +14,7 @@ export function todayView(root) {
   const paint = () => {
     const day = dayByDow(pickedDow);
     const log = peekDay(date);
-    const eaten = MEALS.filter((m) => log?.meals?.[m.id]);
+    const eaten = meals().filter((m) => log?.meals?.[m.id]);
     const kcal = eaten.reduce((s, m) => s + m.kcal, 0);
     const protein = eaten.reduce((s, m) => s + m.p, 0);
     const water = log?.water ?? 0;
@@ -44,28 +45,28 @@ export function todayView(root) {
       </div>
       ${workout}
       <a class="card link" href="#/diet">
-        <div class="row"><div><div class="eyebrow">Diet</div><h2>${eaten.length} of ${MEALS.length} meals</h2></div>${ICON.chev}</div>
+        <div class="row"><div><div class="eyebrow">Diet</div><h2>${eaten.length} of ${meals().length} meals</h2></div>${ICON.chev}</div>
         <div class="duo">
-          <div><div class="row small"><span>Calories</span><span>${kcal} / ${TARGETS.kcal}</span></div>${bar(kcal, TARGETS.kcal)}</div>
-          <div><div class="row small"><span>Protein</span><span>${protein} / ${TARGETS.protein} g</span></div>${bar(protein, TARGETS.protein)}</div>
+          <div><div class="row small"><span>Calories</span><span>${kcal} / ${targets().kcal}</span></div>${bar(kcal, targets().kcal)}</div>
+          <div><div class="row small"><span>Protein</span><span>${protein} / ${targets().protein} g</span></div>${bar(protein, targets().protein)}</div>
         </div>
       </a>
       <div class="card">
-        <div class="row"><div><div class="eyebrow">Water</div><h2>${+((water * TARGETS.glassMl) / 1000).toFixed(2)} L <span class="muted">of ${(TARGETS.waterGlasses * TARGETS.glassMl) / 1000} L</span></h2></div>
+        <div class="row"><div><div class="eyebrow">Water</div><h2>${+((water * targets().glassMl) / 1000).toFixed(2)} L <span class="muted">of ${(targets().waterGlasses * targets().glassMl) / 1000} L</span></h2></div>
           <div class="stepper"><button data-water="-1" aria-label="Remove a glass">−</button><button data-water="1" aria-label="Add a glass">+</button></div></div>
-        ${bar(water, TARGETS.waterGlasses)}
+        ${bar(water, targets().waterGlasses)}
         <p class="small muted">One tap is a 250 ml glass.</p>
       </div>
       <div class="card">
         <div class="eyebrow">Morning weight</div>
         <form class="row gap" id="wform">
-          <input type="number" inputmode="decimal" step="0.1" min="40" max="250" name="w" placeholder="${lastWeight ? lastWeight.w : TARGETS.weightFrom}" aria-label="Weight in kg" />
+          <input type="number" inputmode="decimal" step="0.1" min="40" max="250" name="w" placeholder="${lastWeight ? lastWeight.w : targets().weightFrom}" aria-label="Weight in kg" />
           <span class="muted">kg</span>
           <button class="btn" type="submit">Save</button>
         </form>
         <p class="small muted">${lastWeight ? `Last: ${lastWeight.w} kg` : 'Weigh yourself after waking, before eating.'}</p>
       </div>
-      <div class="card note"><b>Back check</b><p>Stand up and walk for 2 minutes every 30–40 minutes of sitting.</p></div>`;
+      ${followingOriginalPlan() ? '<div class="card note"><b>Back check</b><p>Stand up and walk for 2 minutes every 30–40 minutes of sitting.</p></div>' : ''}`;
   };
 
   root.onclick = (e) => {

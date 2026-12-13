@@ -3,9 +3,11 @@ import { user } from '../auth/auth.js';
 import { cloudEnabled } from '../../shared/cloud.js';
 import { ICON, esc } from '../../shared/ui.js';
 import { activatePlan, deletePlan, savedPlans } from '../workout/plans.api.js';
+import { fitnessProfile } from '../onboarding/onboarding.api.js';
+import { SWITCH_WARNING, generatedPlan, saveGeneratedPlan } from '../generator/generate.js';
 
 const SOURCE = { original: 'Original', custom: 'Custom', generated: 'Generated' };
-export const SWITCH_WARNING = 'Your workouts will follow this plan from today. Everything you have logged so far is kept.';
+export { SWITCH_WARNING };
 
 function card(p) {
   const locked = p.source !== 'custom';
@@ -32,11 +34,23 @@ export function plansView(root) {
           ? '<div class="card"><p class="muted">Plans are saved to your account. Sign in to create and keep your own.</p></div>'
           : `${message ? `<p class="small warn" role="status">${esc(message)}</p>` : ''}
              ${plans.length ? plans.map(card).join('') : '<div class="card"><p class="muted">You have no plans yet.</p></div>'}
-             <a class="btn wide" href="#/plans/new">Create a new plan</a>`
+             <a class="btn wide" href="#/plans/new">Create a new plan</a>
+             ${fitnessProfile() ? `<button class="btn ghost wide" data-a="generate">${generatedPlan() ? 'Rebuild the plan from my profile' : 'Build a plan from my profile'}</button>` : '<a class="btn ghost wide" href="#/profile">Answer the profile questions to get a plan built for you</a>'}`
       }`;
   };
   root.onclick = async (e) => {
     const btn = e.target.closest('button[data-a]');
+    if (btn?.dataset.a === 'generate') {
+      if (!confirm(`Build a workout plan from your profile answers and switch to it?\n\n${SWITCH_WARNING}`)) return;
+      btn.disabled = true;
+      message = '';
+      try {
+        await saveGeneratedPlan(user().id, fitnessProfile(), { activate: true });
+      } catch (err) {
+        message = `That did not work: ${err.message}`;
+      }
+      return paint();
+    }
     const el = e.target.closest('.plan');
     if (!btn || !el) return;
     const { id, name } = el.dataset;

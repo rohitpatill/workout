@@ -63,10 +63,66 @@ export const stressOf = (exId) => STRESS[exId] ?? [];
 /** The reported injuries (from onboarding) that an exercise loads. */
 export const clashes = (exId, injuries = []) => injuries.filter((i) => stressOf(exId).includes(i.area));
 
+// What each exercise is for, what it needs, and whether the body is supported while doing
+// it (a machine, bench pad or the floor). The plan generator picks exercises by role.
+//   needs: 'none' (bodyweight) | 'dumbbells' (a pair of dumbbells) | 'gym'
+const X = (role, needs, supported = false) => ({ role, needs, supported });
+const TRAITS = {
+  'machine-chest-press': X('push', 'gym', true),
+  'flat-db-press': X('push', 'gym'),
+  'push-up': X('push', 'none'),
+  dips: X('push', 'gym'),
+  'incline-machine-press': X('push_incline', 'gym', true),
+  'incline-db-press': X('push_incline', 'gym'),
+  'cable-fly': X('fly', 'gym'),
+  'machine-shoulder-press': X('press_overhead', 'gym', true),
+  'seated-db-shoulder-press': X('press_overhead', 'dumbbells'),
+  'lat-pulldown': X('pull_down', 'gym', true),
+  'wide-pulldown': X('pull_down', 'gym', true),
+  'chest-supported-row': X('row', 'gym', true),
+  'seated-cable-row': X('row', 'gym'),
+  'one-arm-db-row': X('row', 'dumbbells'),
+  'lateral-raise': X('delt_side', 'dumbbells'),
+  'face-pull': X('delt_rear', 'gym'),
+  'rear-delt-fly': X('delt_rear', 'dumbbells'),
+  'db-curl': X('biceps', 'dumbbells'),
+  'hammer-curl': X('biceps', 'dumbbells'),
+  'ez-curl': X('biceps', 'gym'),
+  'incline-db-curl': X('biceps', 'gym'),
+  'rope-pushdown': X('triceps', 'gym'),
+  'overhead-triceps-ext': X('triceps', 'gym'),
+  'leg-press': X('squat', 'gym', true),
+  'goblet-squat': X('squat', 'dumbbells'),
+  'bulgarian-split-squat': X('single_leg', 'none'),
+  'leg-extension': X('quad_iso', 'gym', true),
+  'lying-leg-curl': X('hamstring', 'gym', true),
+  rdl: X('hinge', 'gym'),
+  'back-extension': X('hinge', 'gym'),
+  'hip-thrust': X('glute', 'gym'),
+  'glute-bridge': X('glute', 'none', true),
+  'calf-raise': X('calf', 'none'),
+  plank: X('core', 'none', true),
+  'side-plank': X('core', 'none', true),
+  'dead-bug': X('core', 'none', true),
+  'bird-dog': X('core', 'none', true),
+  'pallof-press': X('core', 'gym'),
+  'hanging-knee-raise': X('core', 'gym'),
+  'cat-cow': X('mobility', 'none', true),
+  'incline-walk': X('cardio', 'gym'),
+};
+
+export const traitsOf = (exId) => TRAITS[exId] ?? null;
+/** Roles where several joints work together; these get more sets and longer rests. */
+export const COMPOUND_ROLES = ['push', 'push_incline', 'press_overhead', 'pull_down', 'row', 'squat', 'single_leg', 'hinge', 'glute'];
+export const LOWER_BODY_ROLES = ['squat', 'single_leg', 'quad_iso', 'hamstring', 'hinge', 'glute', 'calf'];
+/** Exercise ids that have the given role, in the order they are listed above. */
+export const exercisesWithRole = (role) => Object.keys(TRAITS).filter((id) => TRAITS[id].role === role);
+
 // Every exercise must be in exactly one group, or it could never be added to a plan.
 if (import.meta.env?.DEV) {
   const grouped = GROUPS.flatMap((g) => g[2]);
   const missing = Object.keys(EXERCISES).filter((id) => !grouped.includes(id));
   const unknown = grouped.filter((id) => !EXERCISES[id]);
-  if (missing.length || unknown.length) console.error('exercise-meta: ungrouped', missing, 'unknown', unknown);
+  const untagged = Object.keys(EXERCISES).filter((id) => !TRAITS[id]);
+  if (missing.length || unknown.length || untagged.length) console.error('exercise-meta: ungrouped', missing, 'unknown', unknown, 'no traits', untagged);
 }

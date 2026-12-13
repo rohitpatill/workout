@@ -10,6 +10,7 @@ import { clearFitnessProfile, loadFitnessProfile, onboardingState } from '../fea
 import { onboardingView } from '../features/onboarding/onboarding.view.js';
 import { clearPlans, loadPlans, plansState, useBuiltInPlan } from '../features/workout/plans.api.js';
 import { hasPlan } from '../features/workout/plan.js';
+import { saveGeneratedPlan } from '../features/generator/generate.js';
 import { ROUTES, TABS } from './routes.js';
 
 const app = document.getElementById('app');
@@ -56,7 +57,16 @@ function route() {
   if (onboarding === 'missing' && !hasPlan()) {
     app.classList.add('locked');
     view.innerHTML = '';
-    cleanup = onboardingView(view, { onDone: route }) ?? null;
+    // Their first plan is built from the answers as soon as they are saved.
+    const buildFirstPlan = async (answers) => {
+      try {
+        await saveGeneratedPlan(user().id, answers, { activate: true });
+      } catch (err) {
+        console.error('Could not build the first plan', err);
+      }
+      route();
+    };
+    cleanup = onboardingView(view, { onDone: buildFirstPlan }) ?? null;
     return;
   }
   for (const [re, fn, tab] of ROUTES) {

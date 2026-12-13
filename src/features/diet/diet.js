@@ -1,6 +1,13 @@
-export const TARGETS = { kcal: 2500, protein: 190, waterGlasses: 14, glassMl: 250, weightFrom: 100, weightGoal: [85, 90] };
+// The diet the app is showing. The built-in diet below is used without accounts and for
+// anyone following an original (hand-made) plan. Everyone else gets a diet built from
+// their profile answers; it is recomputed whenever those answers change, never stored.
+import { fitnessProfile } from '../onboarding/onboarding.api.js';
+import { activePlanInfo } from '../workout/plans.api.js';
+import { generateDiet } from '../generator/diet-generator.js';
 
-export const MEALS = [
+const TARGETS = { kcal: 2500, protein: 190, waterGlasses: 14, glassMl: 250, weightFrom: 100, weightGoal: [85, 90] };
+
+const MEALS = [
   {
     id: 'breakfast',
     name: 'Breakfast',
@@ -43,9 +50,9 @@ export const MEALS = [
   },
 ];
 
-export const SUPPLEMENTS = [{ id: 'creatine', name: 'Creatine 3–5 g' }];
+const SUPPLEMENTS = [{ id: 'creatine', name: 'Creatine 3–5 g' }];
 
-export const DIET_RULES = [
+const DIET_RULES = [
   'Cook grilled, baked or lightly sautéed, with about 1 tsp oil per meal.',
   'No sugary drinks, juice or alcohol.',
   'Sweets and fried food: one meal a week at most.',
@@ -53,3 +60,24 @@ export const DIET_RULES = [
   'Sleep 7 hours or more. Short sleep slows fat loss and recovery.',
   'If the weekly average drops less than 0.3 kg for two weeks, remove half a cup of rice or one roti from lunch and dinner.',
 ];
+
+const BUILT_IN = { targets: TARGETS, meals: MEALS, supplements: SUPPLEMENTS, rules: DIET_RULES };
+let memoKey = null;
+let memo = null;
+
+function current() {
+  const answers = fitnessProfile();
+  const plan = activePlanInfo();
+  if (!answers || !plan || plan.source === 'original') return BUILT_IN;
+  const key = JSON.stringify(answers);
+  if (key !== memoKey) {
+    memoKey = key;
+    memo = generateDiet(answers);
+  }
+  return memo;
+}
+
+export const targets = () => current().targets;
+export const meals = () => current().meals;
+export const supplements = () => current().supplements;
+export const dietRules = () => current().rules;
