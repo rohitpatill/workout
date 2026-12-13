@@ -1,37 +1,12 @@
-import { ICON } from './ui.js';
-import { mountTimer } from './timer.js';
-import { todayView } from './views/today.js';
-import { planView, dayView } from './views/workout.js';
-import { exerciseView } from './views/exercise.js';
-import { dietView } from './views/diet.js';
-import { progressView } from './views/progress.js';
-import { debugView } from './views/debug.js';
-import { loginView } from './views/login.js';
-import { gateView, noticeView } from './views/gate.js';
-import { adminView } from './views/admin.js';
-import { GATE, gate, initAuth, onAuthChange, user } from './auth.js';
-import { useAccount } from './store.js';
-
-// Hash routes. To add a screen: write a view (root, params, query) => optional cleanup fn,
-// and register it here.
-const ROUTES = [
-  [/^\/$/, todayView, 'today'],
-  [/^\/plan$/, planView, 'workout'],
-  [/^\/day\/([\w-]+)$/, dayView, 'workout'],
-  [/^\/ex\/([\w-]+)$/, exerciseView, 'workout'],
-  [/^\/diet$/, dietView, 'diet'],
-  [/^\/progress$/, progressView, 'progress'],
-  [/^\/debug$/, debugView, ''],
-  [/^\/admin$/, adminView, 'progress'],
-  [/^\/notice$/, noticeView, 'progress'],
-];
-
-const TABS = [
-  ['today', '#/', 'Today'],
-  ['workout', '#/plan', 'Workout'],
-  ['diet', '#/diet', 'Diet'],
-  ['progress', '#/progress', 'Progress'],
-];
+// App shell: draws the tab bar, decides which screen to show for the current address, and
+// keeps signed-out or unapproved users on the sign-in and access screens.
+import { ICON } from '../shared/ui.js';
+import { mountTimer } from '../shared/timer.js';
+import { useAccount } from '../shared/store.js';
+import { GATE, gate, initAuth, onAuthChange, user } from '../features/auth/auth.js';
+import { loginView } from '../features/auth/login.view.js';
+import { gateView } from '../features/auth/gate.view.js';
+import { ROUTES, TABS } from './routes.js';
 
 const app = document.getElementById('app');
 app.innerHTML = `<main id="view"></main><div id="dock"></div><nav class="tabs">${TABS.map(

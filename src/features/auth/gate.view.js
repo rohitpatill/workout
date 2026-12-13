@@ -1,8 +1,8 @@
 // Screens shown instead of the app while a signed-in user is not yet allowed in:
 // the notice to accept, the access request, and the waiting / refused states.
-import { GATE, acceptNotice, currentProfile, refreshProfile, requestAccess, signOut } from '../auth.js';
-import { NOTICE } from '../data/notice.js';
-import { ICON, esc } from '../ui.js';
+import { GATE, acceptNotice, currentProfile, refreshProfile, requestAccess, signOut } from './auth.js';
+import { NOTICE } from './notice.js';
+import { ICON, esc } from '../../shared/ui.js';
 
 export const noticeHtml = () => `
   <p class="muted">${esc(NOTICE.intro)}</p>

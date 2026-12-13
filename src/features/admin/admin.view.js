@@ -1,7 +1,8 @@
 // Admin screen: approve or refuse access requests, remove users, and manage who is an
 // admin. Only reachable by admins, and the database re-checks every action.
-import { isAdmin, listUsers, removeUser, setUserRole, setUserStatus, user } from '../auth.js';
-import { ICON, esc, fmtShort } from '../ui.js';
+import { isAdmin, user } from '../auth/auth.js';
+import { listUsers, removeUser, setUserRole, setUserStatus } from './admin.api.js';
+import { ICON, esc, fmtShort } from '../../shared/ui.js';
 
 const GROUPS = [
   ['pending', 'Waiting for approval'],

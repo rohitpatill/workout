@@ -2,8 +2,8 @@
 // #/debug?only=dbCurl,rdl&size=420&t=0,0.5,1 narrows it down and enlarges the frames.
 // &cam=0,3,0.1&look=0,1,0 overrides the camera; &look=hand&cam=0.3,0.2,0.4 is a close-up of
 // the left hand with the camera offset from it.
-import { ANIMS } from '../three/poses.js';
-import { renderSheet } from '../three/viewer.js';
+import { ANIMS } from './poses.js';
+import { renderSheet } from './viewer.js';
 
 export function debugView(root, _params, query) {
   const keys = query.only ? query.only.split(',').filter((k) => ANIMS[k]) : Object.keys(ANIMS);

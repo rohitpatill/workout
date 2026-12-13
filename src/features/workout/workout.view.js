@@ -1,8 +1,8 @@
-import { DAYS, WARMUP, BACK_RULES, dayById } from '../data/plan.js';
-import { EXERCISES } from '../data/exercises.js';
-import { dateKey, doneCount, lastSets } from '../store.js';
-import { loadLabel } from '../coach.js';
-import { ICON, esc } from '../ui.js';
+import { DAYS, WARMUP, BACK_RULES, dayById } from './plan.js';
+import { EXERCISES } from '../exercise/exercises.js';
+import { dateKey, doneCount, lastSets } from '../../shared/store.js';
+import { loadLabel } from './coach.js';
+import { ICON, esc } from '../../shared/ui.js';
 
 export function planView(root) {
   const todayDow = new Date().getDay();

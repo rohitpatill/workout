@@ -1,10 +1,9 @@
-import { EXERCISES, videoUrl } from '../data/exercises.js';
-import { WARMUP, dayById } from '../data/plan.js';
-import { dateKey, dayLog, peekDay, lastSets, save } from '../store.js';
-import { createViewer } from '../three/viewer.js';
-import { startRest } from '../timer.js';
-import { coach, repRange } from '../coach.js';
-import { ICON, esc, fmtShort } from '../ui.js';
+import { EXERCISES, videoUrl } from './exercises.js';
+import { WARMUP, dayById } from '../workout/plan.js';
+import { dateKey, dayLog, peekDay, lastSets, save } from '../../shared/store.js';
+import { startRest } from '../../shared/timer.js';
+import { coach, repRange } from '../workout/coach.js';
+import { ICON, esc, fmtShort } from '../../shared/ui.js';
 
 // Which inputs a set row shows, by exercise unit.
 const FIELDS = {
@@ -59,12 +58,21 @@ export function exerciseView(root, [id], query) {
     </div>`;
 
   const cueEl = root.querySelector('.cue');
-  const viewer = createViewer(root.querySelector('.canvas'), ex.anim, {
-    highlight: ex.hl,
-    onPhase: (p) => {
-      cueEl.textContent = ex.cue[p];
-      cueEl.classList.toggle('down', p === 1);
-    },
+  // The 3D engine is the largest part of the app, so it is downloaded only when an
+  // exercise is opened. Until it arrives the controls act on this stand-in.
+  let viewer = { setPlaying() {}, setSpeed() {}, setView() {}, zoom() {}, setFull() {}, dispose() {} };
+  let closed = false;
+  import('../viewer3d/viewer.js').then(({ createViewer }) => {
+    if (closed) return;
+    viewer = createViewer(root.querySelector('.canvas'), ex.anim, {
+      highlight: ex.hl,
+      onPhase: (p) => {
+        cueEl.textContent = ex.cue[p];
+        cueEl.classList.toggle('down', p === 1);
+      },
+    });
+    viewer.setPlaying(playing);
+    viewer.setSpeed(speed);
   });
 
   const logger = root.querySelector('#logger');
@@ -171,6 +179,7 @@ export function exerciseView(root, [id], query) {
   };
 
   return () => {
+    closed = true;
     document.body.classList.remove('noscroll');
     viewer.dispose();
     root.onclick = root.onchange = null;

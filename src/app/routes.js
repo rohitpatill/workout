@@ -1,0 +1,42 @@
+// Every screen in the app. A view is (root, params, query) => optional cleanup function.
+// To add a screen: write the view inside its feature folder and register it here.
+import { todayView } from '../features/today/today.view.js';
+import { planView, dayView } from '../features/workout/workout.view.js';
+import { exerciseView } from '../features/exercise/exercise.view.js';
+import { dietView } from '../features/diet/diet.view.js';
+import { progressView } from '../features/progress/progress.view.js';
+import { adminView } from '../features/admin/admin.view.js';
+import { noticeView } from '../features/auth/gate.view.js';
+
+// Wraps a view that lives in a separately downloaded chunk.
+const lazy = (load, name) => (root, params, query) => {
+  let cleanup = null;
+  let cancelled = false;
+  load().then((m) => {
+    if (!cancelled) cleanup = m[name](root, params, query) ?? null;
+  });
+  return () => {
+    cancelled = true;
+    cleanup?.();
+  };
+};
+
+// [pattern, view, tab to highlight]
+export const ROUTES = [
+  [/^\/$/, todayView, 'today'],
+  [/^\/plan$/, planView, 'workout'],
+  [/^\/day\/([\w-]+)$/, dayView, 'workout'],
+  [/^\/ex\/([\w-]+)$/, exerciseView, 'workout'],
+  [/^\/diet$/, dietView, 'diet'],
+  [/^\/progress$/, progressView, 'progress'],
+  [/^\/admin$/, adminView, 'progress'],
+  [/^\/notice$/, noticeView, 'progress'],
+  [/^\/debug$/, lazy(() => import('../features/viewer3d/debug.view.js'), 'debugView'), ''],
+];
+
+export const TABS = [
+  ['today', '#/', 'Today'],
+  ['workout', '#/plan', 'Workout'],
+  ['diet', '#/diet', 'Diet'],
+  ['progress', '#/progress', 'Progress'],
+];

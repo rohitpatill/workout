@@ -13,6 +13,7 @@ npm-debug.log*
 .env
 .env.*
 !.env.example
+!.env.noauth
 
 # editor and OS files
 .vscode/*

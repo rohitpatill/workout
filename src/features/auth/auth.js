@@ -1,18 +1,12 @@
-// Accounts: Google sign-in through Supabase, plus the signed-in user's profile row, which
-// carries their access status and role. If the two VITE_SUPABASE_* values are not set (see
-// .env.example) the app runs as a single local user with no login.
+// Accounts: Google sign-in, plus the signed-in user's profile row, which carries their
+// access status and role. With no backend configured (see shared/cloud.js) the app runs as
+// a single local user with no login.
 //
 // Every write goes through a database function that checks who is calling (see
 // supabase/migrations); nothing here can grant access or admin rights by itself.
-import { createClient } from '@supabase/supabase-js';
+import { cloud, cloudEnabled, callFunction } from '../../shared/cloud.js';
 
-const url = import.meta.env.VITE_SUPABASE_URL;
-const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-
-// PKCE returns from Google with ?code=... instead of a #fragment, which keeps the sign-in
-// redirect out of the way of the app's own #/ routes.
-export const cloud = url && key ? createClient(url, key, { auth: { flowType: 'pkce' } }) : null;
-export const authEnabled = !!cloud;
+export const authEnabled = cloudEnabled;
 
 let session = null;
 let profile = null;
@@ -70,27 +64,9 @@ export const signOut = () => cloud.auth.signOut();
 
 // Runs a database function that returns the caller's updated profile.
 async function profileCall(fn, args) {
-  const { data, error } = await cloud.rpc(fn, args);
-  if (error) throw new Error(error.message);
-  profile = data;
+  profile = await callFunction(fn, args);
   notify();
   return profile;
 }
 export const acceptNotice = () => profileCall('accept_disclaimer', { p_version: NOTICE_VERSION });
 export const requestAccess = () => profileCall('request_access');
-
-// ---------- admin ----------
-
-async function adminCall(fn, args) {
-  const { data, error } = await cloud.rpc(fn, args);
-  if (error) throw new Error(error.message);
-  return data;
-}
-export async function listUsers() {
-  const { data, error } = await cloud.from('profiles').select('*').order('created_at', { ascending: false });
-  if (error) throw new Error(error.message);
-  return data;
-}
-export const setUserStatus = (id, status) => adminCall('admin_set_status', { p_user: id, p_status: status });
-export const setUserRole = (id, role) => adminCall('admin_set_role', { p_user: id, p_role: role });
-export const removeUser = (id) => adminCall('admin_remove_user', { p_user: id });

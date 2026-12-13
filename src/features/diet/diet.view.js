@@ -1,6 +1,6 @@
-import { MEALS, TARGETS, SUPPLEMENTS, DIET_RULES } from '../data/diet.js';
-import { dateKey, dayLog, peekDay, save } from '../store.js';
-import { bar, ICON, esc } from '../ui.js';
+import { MEALS, TARGETS, SUPPLEMENTS, DIET_RULES } from './diet.js';
+import { dateKey, dayLog, peekDay, save } from '../../shared/store.js';
+import { bar, ICON, esc } from '../../shared/ui.js';
 
 export function dietView(root) {
   const date = dateKey();

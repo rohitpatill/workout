@@ -1,7 +1,7 @@
 // Weight suggestions: what to load today, and whether to go up, stay or drop after each set.
 // The method is double progression: keep one weight until every set reaches the top of the
 // rep range, then add the smallest jump.
-import { LOADS, PER_LABEL } from './data/loads.js';
+import { LOADS, PER_LABEL } from './loads.js';
 
 const fmt = (n) => String(+n.toFixed(2));
 

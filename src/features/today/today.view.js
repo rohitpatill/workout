@@ -1,7 +1,7 @@
-import { DAYS, dayByDow } from '../data/plan.js';
-import { MEALS, TARGETS } from '../data/diet.js';
-import { dateKey, dayLog, peekDay, doneCount, body, addBody, save } from '../store.js';
-import { fmtDate, bar, ICON, esc } from '../ui.js';
+import { DAYS, dayByDow } from '../workout/plan.js';
+import { MEALS, TARGETS } from '../diet/diet.js';
+import { dateKey, dayLog, peekDay, doneCount, body, addBody, save } from '../../shared/store.js';
+import { fmtDate, bar, ICON, esc } from '../../shared/ui.js';
 
 let pickedDow = null;
 

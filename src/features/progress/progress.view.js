@@ -1,7 +1,7 @@
-import { TARGETS } from '../data/diet.js';
-import { dateKey, body, addBody, removeBody, trainedDates, exportData, importData } from '../store.js';
-import { ICON, esc, fmtShort } from '../ui.js';
-import { authEnabled, currentProfile, isAdmin, signOut } from '../auth.js';
+import { TARGETS } from '../diet/diet.js';
+import { dateKey, body, addBody, removeBody, trainedDates, exportData, importData } from '../../shared/store.js';
+import { ICON, esc, fmtShort } from '../../shared/ui.js';
+import { authEnabled, currentProfile, isAdmin, signOut } from '../auth/auth.js';
 
 function chart(entries) {
   if (entries.length < 2) return '<p class="muted small">Add at least two weigh-ins to see your trend.</p>';
