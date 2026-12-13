@@ -4,6 +4,7 @@ import { todayView } from '../features/today/today.view.js';
 import { planView, dayView } from '../features/workout/workout.view.js';
 import { exerciseView } from '../features/exercise/exercise.view.js';
 import { dietView } from '../features/diet/diet.view.js';
+import { analyticsView } from '../features/analytics/analytics.view.js';
 import { progressView } from '../features/progress/progress.view.js';
 import { adminView } from '../features/admin/admin.view.js';
 import { noticeView } from '../features/auth/gate.view.js';
@@ -48,6 +49,7 @@ export const ROUTES = [
   [/^\/plans\/(edit|copy)\/([\w-]+)$/, planEditorView, 'workout'],
   [/^\/diet$/, dietView, 'diet'],
   [/^\/progress$/, progressView, 'progress'],
+  [/^\/stats$/, analyticsView, 'progress'],
   [/^\/admin$/, adminView, 'progress'],
   [/^\/notice$/, noticeView, 'progress'],
   [/^\/profile$/, profileView, 'progress'],

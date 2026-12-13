@@ -1167,3 +1167,112 @@ input[type='text'] {
     transition: none;
   }
 }
+
+/* stats */
+.chart .axis {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.chart .grid,
+.chart .target {
+  stroke: var(--line);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+.chart .target {
+  stroke: var(--muted);
+}
+.chart .bar-mark {
+  fill: var(--accent);
+  opacity: 0.55;
+}
+.chart .bar-mark.now,
+.chart .mark.on .bar-mark {
+  opacity: 1;
+}
+.chart .hit {
+  fill: transparent;
+}
+.chart .mark {
+  cursor: pointer;
+  outline: none;
+}
+.chart .mark.on .dot,
+.chart .mark:focus-visible .dot {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+.chart .mark:focus-visible .hit {
+  fill: rgba(255, 255, 255, 0.06);
+}
+.tip {
+  min-height: 18px;
+  margin-top: -4px;
+}
+.hbar {
+  display: grid;
+  grid-template-columns: 110px 1fr 34px;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.hbar b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.stats.three {
+  grid-template-columns: repeat(3, 1fr);
+}
+.stats.three div {
+  display: grid;
+  gap: 2px;
+  text-align: center;
+  padding: 10px 4px;
+  background: var(--bg);
+  border-radius: 12px;
+}
+.pick {
+  display: grid;
+  gap: 4px;
+}
+.pick select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+details.table summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+  min-height: 32px;
+}
+details.table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+details.table th,
+details.table td {
+  text-align: left;
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--line);
+}
+details.table th {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 12px;
+}
+a.row.hist {
+  color: inherit;
+  text-decoration: none;
+}
+a.row.hist > span:last-child {
+  white-space: nowrap;
+  flex: none;
+}

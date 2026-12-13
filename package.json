@@ -8,7 +8,8 @@
     "dev:local": "vite --mode noauth --port 5181",
     "build": "vite build",
     "preview": "vite preview",
-    "check": "node scripts/check-generators.mjs"
+    "check": "node scripts/check-analytics.mjs && node scripts/check-generators.mjs",
+    "check:analytics": "node scripts/check-analytics.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

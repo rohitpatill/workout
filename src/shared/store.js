@@ -87,6 +87,8 @@ export function dayLog(date = dateKey()) {
 }
 
 export const peekDay = (date) => state.days[date];
+/** Every day's record, for reading only (stats). */
+export const allDays = () => state.days;
 
 // Most recent earlier session of an exercise that has at least one completed set.
 export function lastSets(exId, before = dateKey()) {
