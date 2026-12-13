@@ -9,6 +9,7 @@ import { gateView } from '../features/auth/gate.view.js';
 import { clearFitnessProfile, loadFitnessProfile, onboardingState } from '../features/onboarding/onboarding.api.js';
 import { onboardingView } from '../features/onboarding/onboarding.view.js';
 import { clearPlans, loadPlans, plansState, useBuiltInPlan } from '../features/workout/plans.api.js';
+import { hasPlan } from '../features/workout/plan.js';
 import { ROUTES, TABS } from './routes.js';
 
 const app = document.getElementById('app');
@@ -35,25 +36,27 @@ function route() {
     cleanup = (state === GATE.SIGNED_OUT ? loginView(view) : gateView(view, state)) ?? null;
     return;
   }
-  // An approved user answers the onboarding questions once before the app opens.
-  const onboarding = onboardingState();
-  if (onboarding === 'unknown' || onboarding === 'missing') {
-    app.classList.add('locked');
-    view.innerHTML = '';
-    if (onboarding === 'unknown') {
-      view.innerHTML = '<p class="muted loading">Loading…</p>';
-      loadFitnessProfile(user().id).finally(route);
-    } else {
-      cleanup = onboardingView(view, { onDone: route }) ?? null;
-    }
-    return;
-  }
   // The plan comes from the account (or is the built-in one when accounts are off).
   if (plansState() === 'off') useBuiltInPlan();
   else if (plansState() === 'unknown') {
     app.classList.add('locked');
     view.innerHTML = '<p class="muted loading">Loading…</p>';
     loadPlans(user().id).finally(route);
+    return;
+  }
+  // The onboarding questions are what a plan gets built from, so they are only required of
+  // someone who has no plan yet. Anyone can still fill them in later from the Progress tab.
+  const onboarding = onboardingState();
+  if (onboarding === 'unknown') {
+    app.classList.add('locked');
+    view.innerHTML = '<p class="muted loading">Loading…</p>';
+    loadFitnessProfile(user().id).finally(route);
+    return;
+  }
+  if (onboarding === 'missing' && !hasPlan()) {
+    app.classList.add('locked');
+    view.innerHTML = '';
+    cleanup = onboardingView(view, { onDone: route }) ?? null;
     return;
   }
   for (const [re, fn, tab] of ROUTES) {
