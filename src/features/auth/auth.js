@@ -59,7 +59,9 @@ export async function initAuth() {
   });
 }
 
-export const signIn = () => cloud.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
+// prompt=select_account makes Google always show its account chooser, so someone with
+// several Google accounts can pick which one to use instead of being signed in silently.
+export const signIn = () => cloud.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } });
 export const signOut = () => cloud.auth.signOut();
 
 // Runs a database function that returns the caller's updated profile.
