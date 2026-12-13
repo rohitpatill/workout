@@ -9,48 +9,7 @@
 // A plain field is mirrored to both sides; the A / B suffix sets one side.
 import { torsoDir, frontDir, chestOf } from './rig.js';
 import * as P from './props.js';
-
-const rad = (d) => (d * Math.PI) / 180;
-const L = (a, b, t) => (Array.isArray(a) ? a.map((x, i) => x + (b[i] - x) * t) : a + (b - a) * t);
-const add = (a, b, s = 1) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
-const norm = (a) => {
-  const l = Math.hypot(a[0], a[1], a[2]) || 1;
-  return [a[0] / l, a[1] / l, a[2] / l];
-};
-const sh = (pelvis, lean) => {
-  const c = chestOf(pelvis, lean);
-  return [0.2, c[1], c[2]];
-};
-// Arm from explicit upper-arm and forearm directions (keeps the elbow pinned).
-const UPPER = 0.25;
-const FORE = 0.33;
-const armFK = (S, u, f) => {
-  u = norm(u);
-  const e = add(S, u, UPPER);
-  return { hand: add(e, norm(f), FORE), elbow: u };
-};
-
-const SIDE = [3.5, 1.15, 1.3];
-const FRONT = [1.3, 1.3, 3.6];
-const QUARTER = [2.5, 1.4, 2.9];
-
-const SEATED_FEET = { foot: [0.18, 0.086, 0.42], knee: [0, 1, 0.4] };
-const ON_FLOOR = { handFwd: [0, 0, 1], handPalm: [0, -1, 0] };
-
-// Straight body supported on the toes with the chest at height h (push-up, plank).
-function plankBody(h) {
-  const a = Math.asin((h - 0.1) / 1.4);
-  const d = [0, Math.sin(a), Math.cos(a)];
-  const ankle = [0, 0.1, -1.36];
-  return {
-    pelvis: add(ankle, d, 0.9),
-    lean: 90 - (a * 180) / Math.PI,
-    headLean: 90 - (a * 180) / Math.PI - 18,
-    foot: [0.09, 0.1, -1.36],
-    toe: [0, -1, 0.35],
-    knee: [0, -1, 0],
-  };
-}
+import { FRONT, L, ON_FLOOR, QUARTER, SEATED_FEET, SIDE, add, allFours, armFK, norm, plankBody, rad, sh } from './pose-kit.js';
 
 function curl(t, { lean = 0, pelvis = [0, 0.95, 0], upper = [0.06, -1, 0.03], from = 8, to = 140 }) {
   const a = rad(L(from, to, t));
@@ -149,9 +108,9 @@ function leverPress({ py, pz, r, a0, a1, cam = QUARTER }) {
 // from that ring through the station to its weight stack.
 const station = (id, at, handle) => [...handle.specs, ...P.cableStation(id, at, handle.ring)];
 
-const allFours = { pelvis: [0, 0.51, 0], lean: 82, hand: [0.2, 0.04, 0.5], elbow: [0.4, 0, -1], foot: [0.1, 0.07, -0.45], knee: [0, -0.6, 1], toe: [0, -0.3, -1], ...ON_FLOOR };
 
-export const ANIMS = {
+// The gym exercises of the original plan. More animations live in ./animations/.
+const GYM = {
   inclineDbPress: {
     cam: QUARTER,
     pose: (t) => ({
@@ -917,3 +876,5 @@ export const ANIMS = {
     props: () => [],
   },
 };
+
+export const ANIMS = { ...GYM };
