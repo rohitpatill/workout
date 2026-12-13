@@ -1,21 +1,53 @@
-// All tracking data lives in localStorage on the device. Shape:
-// { days: { 'YYYY-MM-DD': { sets: { exId: [{ w, r, done }] }, meals: {}, supp: {}, water: 0 } },
-//   body: [{ d: 'YYYY-MM-DD', w: kg, waist: cm }] }
+// The local data layer: everything a person records, kept in localStorage on the device.
+// The app always reads and writes here first, so it works with no connection. When
+// accounts are on, shared/sync.js copies changes to and from the server in the background.
+//
+// Stored shape:
+//   days: { 'YYYY-MM-DD': { sets: { exId: [{ w, r, done }] }, meals: {}, supp: {}, water: 0 } }
+//   body: [{ d: 'YYYY-MM-DD', w: kg, waist: cm }]
+//   meta: what sync needs to know (see below). Never exported in backups.
+//
 // Signed-out (or accounts switched off) uses the original key; each account gets its own.
 const LOCAL_KEY = 'gym.v1';
 const OWNER_KEY = 'gym.v1.owner';
 let KEY = LOCAL_KEY;
 
+// meta.dirtyDays / meta.dirtyBody: records changed on this device and not yet uploaded,
+// as { date: revision }. The revision goes up on every change, so an upload that was
+// already under way cannot mark a newer change as done. meta.deletedBody: measurement
+// dates deleted here. meta.cursor*: the server time of the last row downloaded.
+const emptyMeta = () => ({ dirtyDays: {}, dirtyBody: {}, deletedBody: {}, cursorDays: '', cursorBody: '' });
+
 function load() {
+  let raw = {};
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) || '{}');
-    return { days: raw.days ?? {}, body: raw.body ?? [] };
+    raw = JSON.parse(localStorage.getItem(KEY) || '{}');
   } catch {
-    return { days: {}, body: [] };
+    /* unreadable: start empty */
   }
+  const next = { days: raw.days ?? {}, body: raw.body ?? [], meta: { ...emptyMeta(), ...(raw.meta ?? {}) } };
+  // Data recorded before sync existed has never been uploaded.
+  if (!raw.meta) markAllDirty(next);
+  return next;
+}
+
+function markAllDirty(target) {
+  for (const date of Object.keys(target.days)) target.meta.dirtyDays[date] = 1;
+  for (const entry of target.body) target.meta.dirtyBody[entry.d] = 1;
 }
 
 let state = load();
+const listeners = new Set();
+/** Called after every local change that needs uploading. */
+export const onLocalChange = (fn) => listeners.add(fn);
+
+function persist() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+  } catch {
+    /* storage unavailable: the app still works for this visit */
+  }
+}
 
 // Switch to an account's data. The first account to sign in on a device inherits the data
 // recorded there before accounts existed; the original copy is left in place.
@@ -24,7 +56,9 @@ export function useAccount(userId) {
   try {
     const legacy = localStorage.getItem(LOCAL_KEY);
     if (userId && legacy && !localStorage.getItem(KEY) && !localStorage.getItem(OWNER_KEY)) {
-      localStorage.setItem(KEY, legacy);
+      const inherited = JSON.parse(legacy);
+      delete inherited.meta; // so it is all treated as not yet uploaded
+      localStorage.setItem(KEY, JSON.stringify(inherited));
       localStorage.setItem(OWNER_KEY, userId);
     }
   } catch {
@@ -33,22 +67,22 @@ export function useAccount(userId) {
   state = load();
 }
 
+/** Saves after a change made through dayLog(). */
 export function save() {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(state));
-  } catch {
-    /* storage unavailable: the app still works for this visit */
-  }
+  persist();
+  listeners.forEach((fn) => fn());
 }
 
 export const dateKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
+/** The day's record, for writing. Follow the change with save(). Use peekDay() to read. */
 export function dayLog(date = dateKey()) {
   const log = (state.days[date] ??= {});
   log.sets ??= {};
   log.meals ??= {};
   log.supp ??= {};
   log.water ??= 0;
+  state.meta.dirtyDays[date] = (state.meta.dirtyDays[date] ?? 0) + 1;
   return log;
 }
 
@@ -74,11 +108,15 @@ export const body = () => state.body.slice().sort((a, b) => (a.d < b.d ? -1 : 1)
 export function addBody(entry) {
   state.body = state.body.filter((e) => e.d !== entry.d);
   state.body.push(entry);
+  delete state.meta.deletedBody[entry.d];
+  state.meta.dirtyBody[entry.d] = (state.meta.dirtyBody[entry.d] ?? 0) + 1;
   save();
 }
 
 export function removeBody(d) {
   state.body = state.body.filter((e) => e.d !== d);
+  state.meta.deletedBody[d] = true;
+  state.meta.dirtyBody[d] = (state.meta.dirtyBody[d] ?? 0) + 1;
   save();
 }
 
@@ -88,11 +126,74 @@ export function trainedDates() {
     .sort();
 }
 
-export const exportData = () => JSON.stringify(state, null, 2);
+export const exportData = () => JSON.stringify({ days: state.days, body: state.body }, null, 2);
 
 export function importData(json) {
   const data = JSON.parse(json);
-  if (typeof data !== 'object' || !data || typeof data.days !== 'object') throw new Error('Not a Gym Plan backup file');
-  state = { days: data.days, body: Array.isArray(data.body) ? data.body : [] };
+  if (typeof data !== 'object' || !data || typeof data.days !== 'object') throw new Error('Not a backup file from this app');
+  const meta = { ...emptyMeta(), cursorDays: state.meta.cursorDays, cursorBody: state.meta.cursorBody };
+  // Measurements that existed before the import and are not in the backup count as deleted.
+  const kept = new Set((Array.isArray(data.body) ? data.body : []).map((e) => e.d));
+  for (const e of state.body) if (!kept.has(e.d)) meta.deletedBody[e.d] = true;
+  state = { days: data.days, body: Array.isArray(data.body) ? data.body : [], meta };
+  markAllDirty(state);
+  for (const d of Object.keys(meta.deletedBody)) meta.dirtyBody[d] = 1;
   save();
+}
+
+// ---------- for shared/sync.js ----------
+
+/** Everything changed here and not yet uploaded, with the revision each was read at. */
+export function pendingChanges() {
+  const days = Object.entries(state.meta.dirtyDays)
+    .filter(([date]) => state.days[date])
+    .map(([date, rev]) => ({ date, rev, data: state.days[date] }));
+  const bodyRows = Object.entries(state.meta.dirtyBody).map(([date, rev]) => {
+    const entry = state.body.find((e) => e.d === date);
+    return { date, rev, deleted: !entry, w: entry?.w ?? null, waist: entry?.waist ?? null };
+  });
+  return { days, body: bodyRows };
+}
+
+export const pendingCount = () => Object.keys(state.meta.dirtyDays).length + Object.keys(state.meta.dirtyBody).length;
+
+/** Marks uploaded records as done, unless they changed again while the upload ran. */
+export function markUploaded({ days = [], body: bodyRows = [] }) {
+  for (const { date, rev } of days) if (state.meta.dirtyDays[date] === rev) delete state.meta.dirtyDays[date];
+  for (const { date, rev } of bodyRows) {
+    if (state.meta.dirtyBody[date] !== rev) continue;
+    delete state.meta.dirtyBody[date];
+    delete state.meta.deletedBody[date];
+  }
+  persist();
+}
+
+export const syncCursors = () => ({ days: state.meta.cursorDays, body: state.meta.cursorBody });
+
+/**
+ * Takes in rows downloaded from the server. A record with a change waiting to upload is
+ * left alone: the local change is newer and will overwrite the server copy. Returns how
+ * many records changed here.
+ */
+export function applyDownloaded({ days = [], body: bodyRows = [] }) {
+  let changed = 0;
+  for (const row of days) {
+    if (row.updated_at > state.meta.cursorDays) state.meta.cursorDays = row.updated_at;
+    if (state.meta.dirtyDays[row.day]) continue;
+    if (JSON.stringify(state.days[row.day]) === JSON.stringify(row.data)) continue;
+    state.days[row.day] = row.data;
+    changed += 1;
+  }
+  for (const row of bodyRows) {
+    if (row.updated_at > state.meta.cursorBody) state.meta.cursorBody = row.updated_at;
+    if (state.meta.dirtyBody[row.day]) continue;
+    const had = state.body.find((e) => e.d === row.day);
+    const next = row.deleted || row.weight_kg === null ? null : { d: row.day, w: Number(row.weight_kg), ...(row.waist_cm === null ? {} : { waist: Number(row.waist_cm) }) };
+    if (JSON.stringify(had ?? null) === JSON.stringify(next)) continue;
+    state.body = state.body.filter((e) => e.d !== row.day);
+    if (next) state.body.push(next);
+    changed += 1;
+  }
+  persist();
+  return changed;
 }

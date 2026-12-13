@@ -13,6 +13,7 @@ import { hasPlan } from '../features/workout/plan.js';
 import { saveGeneratedPlan } from '../features/generator/generate.js';
 import { fitnessProfile } from '../features/onboarding/onboarding.api.js';
 import { setDefaultFigure } from '../features/viewer3d/figure-setting.js';
+import { onDownloaded, startSync, stopSync } from '../shared/sync.js';
 import { ROUTES, TABS } from './routes.js';
 
 const app = document.getElementById('app');
@@ -23,6 +24,8 @@ const view = document.getElementById('view');
 mountTimer(document.getElementById('dock'));
 
 let cleanup = null;
+// The user whose logs are being synced in the background, if any.
+let syncingFor = null;
 
 function route() {
   const [path, qs = ''] = (location.hash.slice(1) || '/').split('?');
@@ -72,6 +75,11 @@ function route() {
     return;
   }
   setDefaultFigure(fitnessProfile()?.sex);
+  // Logs sync in the background once the person is in; the screens never wait for it.
+  if (user() && syncingFor !== user().id) {
+    syncingFor = user().id;
+    startSync(syncingFor);
+  }
   for (const [re, fn, tab] of ROUTES) {
     const m = path.match(re);
     if (!m) continue;
@@ -93,8 +101,16 @@ async function start() {
     useAccount(user()?.id ?? null);
     clearPlans();
     if (!user()) clearFitnessProfile();
+    if (user()?.id !== syncingFor) {
+      syncingFor = null;
+      stopSync();
+    }
     if (location.hash && location.hash !== '#/') location.hash = '#/';
     else route();
+  });
+  // When another device's changes arrive, redraw, unless the person is typing.
+  onDownloaded(() => {
+    if (!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '')) route();
   });
   window.addEventListener('hashchange', route);
   route();

@@ -1,6 +1,7 @@
 import { targets } from '../diet/diet.js';
 import { days } from '../workout/plan.js';
 import { FIGURE_CHOICES, chooseFigure, figureChoice } from '../viewer3d/figure-setting.js';
+import { onSyncStatus, syncNow, syncStatus } from '../../shared/sync.js';
 import { dateKey, body, addBody, removeBody, trainedDates, exportData, importData } from '../../shared/store.js';
 import { ICON, esc, fmtShort } from '../../shared/ui.js';
 import { authEnabled, currentProfile, isAdmin, signOut } from '../auth/auth.js';
@@ -34,6 +35,18 @@ function weekStart() {
   const d = new Date();
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
   return dateKey(d);
+}
+
+// One line describing where the person's logs are, for the Backup card.
+function syncLine() {
+  const { state, pending, lastSynced, error } = syncStatus();
+  const waiting = pending ? `${pending} change${pending === 1 ? '' : 's'} waiting to upload` : '';
+  if (state === 'off') return 'Your data is stored only in this browser on this device. Export a backup now and then.';
+  if (state === 'offline') return `No connection. Everything is saved on this device${waiting ? ` (${waiting})` : ''} and will upload when you are back online.`;
+  if (state === 'error') return `Could not reach your account just now${waiting ? ` (${waiting})` : ''}. It will try again. ${error}`;
+  if (state === 'syncing') return 'Syncing with your account…';
+  if (waiting) return `${waiting[0].toUpperCase()}${waiting.slice(1)}.`;
+  return `Saved to your account${lastSynced ? `, last synced at ${lastSynced.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}` : ''}. It follows you to any device you sign in on.`;
 }
 
 export function progressView(root) {
@@ -91,8 +104,8 @@ export function progressView(root) {
       <a class="card link" href="#/notice"><div class="row"><div><h3>About this plan</h3><p class="small muted">Made with AI, not medical advice. Read the full notice.</p></div>${ICON.chev}</div></a>
       <div class="card">
         <h3>Backup</h3>
-        <p class="small muted">Your data is stored only in this browser on this device. Export a backup now and then.</p>
-        <div class="row gap"><button class="btn ghost" data-a="export">Export</button><label class="btn ghost">Import<input type="file" accept="application/json,.json" hidden /></label></div>
+        <p class="small muted" id="sync-line">${esc(syncLine())}</p>
+        <div class="row gap">${syncStatus().state === 'off' ? '' : '<button class="btn ghost" data-a="sync">Sync now</button>'}<button class="btn ghost" data-a="export">Export</button><label class="btn ghost">Import<input type="file" accept="application/json,.json" hidden /></label></div>
         ${message ? `<p class="small">${esc(message)}</p>` : ''}
       </div>`;
   };
@@ -124,6 +137,10 @@ export function progressView(root) {
       window.scrollTo(0, y);
       return;
     }
+    if (e.target.closest('[data-a="sync"]')) {
+      syncNow();
+      return;
+    }
     if (e.target.closest('[data-a="signout"]')) {
       signOut();
       return;
@@ -148,7 +165,12 @@ export function progressView(root) {
     paint();
   };
   paint();
+  const stopWatching = onSyncStatus(() => {
+    const line = root.querySelector('#sync-line');
+    if (line) line.textContent = syncLine();
+  });
   return () => {
+    stopWatching();
     root.onclick = root.onsubmit = root.onchange = null;
   };
 }

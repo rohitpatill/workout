@@ -39,7 +39,7 @@ Without `.env.local` the app runs as a single local user with no sign-in.
 
 ## Data
 
-Workout, diet and body logs are stored in the browser's `localStorage`, separately for each signed-in account. Use Export on the Progress tab to keep a backup.
+Everything a person records (sets, meals, water, body measurements) is written to the browser's `localStorage` first, so the app works with no connection. With accounts on, `shared/sync.js` uploads changes to the account in the background and downloads changes made on other devices. A day is one record; if two devices change the same day, the last one to upload wins. Without accounts the data stays on the device; Export on the Progress tab makes a backup.
 
 ## Project structure
 
@@ -62,7 +62,8 @@ src/
     viewer3d/          3D figure, equipment, animations (downloaded on demand)
   shared/              used by several features
     cloud.js           the only file that knows about Supabase
-    store.js           local data layer
+    store.js           local data layer (the app reads and writes here first)
+    sync.js            background sync between the local store and the account
     timer.js, ui.js
 supabase/migrations/   database schema and rules
 public/models/         the human model (see Credits)
