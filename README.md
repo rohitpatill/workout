@@ -32,7 +32,7 @@ The backend is [Supabase](https://supabase.com): Google sign-in plus a Postgres 
 2. Apply the files in `supabase/migrations/` to the project, in order.
 3. In Supabase, enable the Google sign-in provider and add the site address to the allowed redirect URLs.
 
-Access flow: sign in with Google, accept the notice, request access, and wait for an admin to approve. Every rule is enforced by the database (row level security and checked functions); the app only reflects it. Admins are listed in the database and manage people from the Progress tab.
+Access flow: sign in with Google, accept the notice, request access, and wait for an admin to approve. Once approved, a user answers the onboarding questions; those answers are private to them (admins cannot read them). Every rule is enforced by the database (row level security and checked functions); the app only reflects it. Admins are listed in the database and manage people from the Progress tab.
 
 Without `.env.local` the app runs as a single local user with no sign-in.
 
@@ -50,6 +50,7 @@ src/
   features/            one folder per feature; a feature owns its screens, data and logic
     auth/              sign-in, profile, notice, access screens
     admin/             people and access management
+    onboarding/        questionnaire (goal, schedule, equipment, injuries, food)
     today/
     workout/           weekly plan, starting weights, weight suggestions
     exercise/          exercise screen and instructions

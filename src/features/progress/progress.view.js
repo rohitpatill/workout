@@ -80,6 +80,7 @@ export function progressView(root) {
               ${isAdmin() ? '<a class="btn ghost wide" href="#/admin">Manage people and access</a>' : ''}</div>`
           : ''
       }
+      ${authEnabled ? `<a class="card link" href="#/profile"><div class="row"><div><h3>Your profile</h3><p class="small muted">Goal, schedule, equipment, injuries and food. Change your answers any time.</p></div>${ICON.chev}</div></a>` : ''}
       <a class="card link" href="#/notice"><div class="row"><div><h3>About this plan</h3><p class="small muted">Made with AI, not medical advice. Read the full notice.</p></div>${ICON.chev}</div></a>
       <div class="card">
         <h3>Backup</h3>

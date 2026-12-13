@@ -7,6 +7,7 @@ import { dietView } from '../features/diet/diet.view.js';
 import { progressView } from '../features/progress/progress.view.js';
 import { adminView } from '../features/admin/admin.view.js';
 import { noticeView } from '../features/auth/gate.view.js';
+import { profileView } from '../features/onboarding/onboarding.view.js';
 
 // Wraps a view that lives in a separately downloaded chunk.
 const lazy = (load, name) => (root, params, query) => {
@@ -31,6 +32,7 @@ export const ROUTES = [
   [/^\/progress$/, progressView, 'progress'],
   [/^\/admin$/, adminView, 'progress'],
   [/^\/notice$/, noticeView, 'progress'],
+  [/^\/profile$/, profileView, 'progress'],
   [/^\/debug$/, lazy(() => import('../features/viewer3d/debug.view.js'), 'debugView'), ''],
 ];
 

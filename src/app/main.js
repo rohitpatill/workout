@@ -6,6 +6,8 @@ import { useAccount } from '../shared/store.js';
 import { GATE, gate, initAuth, onAuthChange, user } from '../features/auth/auth.js';
 import { loginView } from '../features/auth/login.view.js';
 import { gateView } from '../features/auth/gate.view.js';
+import { clearFitnessProfile, loadFitnessProfile, onboardingState } from '../features/onboarding/onboarding.api.js';
+import { onboardingView } from '../features/onboarding/onboarding.view.js';
 import { ROUTES, TABS } from './routes.js';
 
 const app = document.getElementById('app');
@@ -32,6 +34,19 @@ function route() {
     cleanup = (state === GATE.SIGNED_OUT ? loginView(view) : gateView(view, state)) ?? null;
     return;
   }
+  // An approved user answers the onboarding questions once before the app opens.
+  const onboarding = onboardingState();
+  if (onboarding === 'unknown' || onboarding === 'missing') {
+    app.classList.add('locked');
+    view.innerHTML = '';
+    if (onboarding === 'unknown') {
+      view.innerHTML = '<p class="muted loading">Loading…</p>';
+      loadFitnessProfile(user().id).finally(route);
+    } else {
+      cleanup = onboardingView(view, { onDone: route }) ?? null;
+    }
+    return;
+  }
   for (const [re, fn, tab] of ROUTES) {
     const m = path.match(re);
     if (!m) continue;
@@ -51,6 +66,7 @@ async function start() {
   useAccount(user()?.id ?? null);
   onAuthChange(() => {
     useAccount(user()?.id ?? null);
+    if (!user()) clearFitnessProfile();
     if (location.hash && location.hash !== '#/') location.hash = '#/';
     else route();
   });
