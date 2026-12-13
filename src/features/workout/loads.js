@@ -9,7 +9,9 @@
 // step: the smallest sensible jump, used for "go up" / "drop" suggestions
 // hold: true = never change the weight inside a session (back-sensitive lifts)
 // bw:   bodyweight movement; note says how to make it easier or harder
-export const LOADS = {
+import { LIBRARY_LOADS } from '../exercise/library/index.js';
+
+const GYM_LOADS = {
   'incline-db-press': { kg: [14, 18], per: 'each', step: 2 },
   'machine-chest-press': { kg: [35, 50], per: 'stack', step: 5 },
   'seated-db-shoulder-press': { kg: [10, 14], per: 'each', step: 2 },
@@ -52,5 +54,7 @@ export const LOADS = {
   'dead-bug': { bw: true },
   'glute-bridge': { bw: true },
 };
+
+export const LOADS = { ...GYM_LOADS, ...LIBRARY_LOADS };
 
 export const PER_LABEL = { each: 'kg each hand', total: 'kg total', stack: 'kg', side: 'kg each side', plates: 'kg of plates' };

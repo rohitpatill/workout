@@ -25,13 +25,14 @@ for (const days_per_week of [2, 3, 4, 5, 6])
               n++;
               const painful = injuries.filter((i) => i.status === 'painful').map((i) => i.area);
               for (const d of w.days) {
-                const lifts = d.items.filter((i) => i.ex !== 'incline-walk');
+                const lifts = d.items.filter((i) => !['cardio', 'stretch'].includes(traitsOf(i.ex).role));
                 check(lifts.length <= LIMIT[session_minutes], `too many exercises (${lifts.length})`, a);
                 check(new Set(d.items.map((i) => i.ex)).size === d.items.length, 'duplicate exercise in a day', a);
                 for (const i of d.items) {
                   check(EXERCISES[i.ex], 'unknown exercise ' + i.ex, a);
                   check(ALLOW[equipment].includes(traitsOf(i.ex).needs), `equipment broken: ${i.ex}`, a);
                   check(!stressOf(i.ex).some((s) => painful.includes(s)), `painful area loaded: ${i.ex}`, a);
+                  check(traitsOf(i.ex).role !== 'stretch' || d.items.indexOf(i) >= lifts.length, 'stretch before the work: ' + i.ex, a);
                   check(i.sets >= 1 && i.sets <= 5 && typeof i.reps === 'string' && i.reps.length, 'bad prescription ' + i.ex, a);
                 }
               }

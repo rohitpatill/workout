@@ -2,8 +2,9 @@
 // exercise picker) and which body areas it loads (to flag a clash with a reported injury).
 // Area names match the injury areas in onboarding/questions.js.
 import { EXERCISES } from './exercises.js';
+import { LIBRARY_GROUPS, LIBRARY_STRESS, LIBRARY_TRAITS } from './library/index.js';
 
-export const GROUPS = [
+const GYM_GROUPS = [
   ['chest', 'Chest', ['incline-db-press', 'flat-db-press', 'machine-chest-press', 'incline-machine-press', 'cable-fly', 'push-up', 'dips']],
   ['back', 'Back', ['lat-pulldown', 'wide-pulldown', 'chest-supported-row', 'seated-cable-row', 'one-arm-db-row', 'back-extension']],
   ['shoulders', 'Shoulders', ['seated-db-shoulder-press', 'machine-shoulder-press', 'lateral-raise', 'rear-delt-fly', 'face-pull']],
@@ -14,7 +15,9 @@ export const GROUPS = [
   ['cardio', 'Cardio', ['incline-walk']],
 ];
 
-const STRESS = {
+export const GROUPS = GYM_GROUPS.map(([id, title, ids]) => [id, title, [...ids, ...(LIBRARY_GROUPS[id] ?? [])]]);
+
+const GYM_STRESS = {
   'incline-db-press': ['shoulder', 'elbow', 'wrist'],
   'flat-db-press': ['shoulder', 'elbow', 'wrist'],
   'machine-chest-press': ['shoulder', 'elbow'],
@@ -58,6 +61,8 @@ const STRESS = {
   'incline-walk': ['knee', 'ankle'],
 };
 
+const STRESS = { ...GYM_STRESS, ...LIBRARY_STRESS };
+
 export const stressOf = (exId) => STRESS[exId] ?? [];
 
 /** The reported injuries (from onboarding) that an exercise loads. */
@@ -68,7 +73,7 @@ export const clashes = (exId, injuries = []) => injuries.filter((i) => stressOf(
 //   needs: 'none' (bodyweight) | 'dumbbells' (a pair of dumbbells) | 'gym'
 //   technical: needs practice to do safely, so it is not given to beginners when there is an alternative
 const X = (role, needs, supported = false, technical = false) => ({ role, needs, supported, technical });
-const TRAITS = {
+const GYM_TRAITS = {
   'machine-chest-press': X('push', 'gym', true),
   'flat-db-press': X('push', 'gym'),
   'push-up': X('push', 'none'),
@@ -111,6 +116,8 @@ const TRAITS = {
   'cat-cow': X('mobility', 'none', true),
   'incline-walk': X('cardio', 'gym'),
 };
+
+const TRAITS = { ...GYM_TRAITS, ...LIBRARY_TRAITS };
 
 export const traitsOf = (exId) => TRAITS[exId] ?? null;
 /** Roles where several joints work together; these get more sets and longer rests. */

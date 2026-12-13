@@ -41,6 +41,12 @@ for (const [name, anim] of Object.entries(anims)) {
     try {
       pose = anim.pose(t);
       pts = solve(pose);
+      // Points the real figure adds that the stick solver does not have.
+      for (const k of ['A', 'B']) {
+        pts['ax' + k] = new THREE.Vector3(1, 0, 0);
+        pts['palm' + k] = new THREE.Vector3(0, -1, 0);
+        pts['wr' + k] = pts['ha' + k].clone();
+      }
     } catch (err) {
       warn(`pose(${t}) throws: ${err.message}`);
       continue;
@@ -62,6 +68,7 @@ for (const [name, anim] of Object.entries(anims)) {
     const m = new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(rad(r[0]), rad(r[1]), rad(r[2]))), new THREE.Vector3(1, 1, 1));
     let lowest = Infinity;
     for (const [k, v] of Object.entries(pts)) {
+      if (/^(ax|palm)/.test(k)) continue;
       const y = v.clone().applyMatrix4(m).y;
       lowest = Math.min(lowest, y);
       if (y < -0.03) warn(`${k} is ${(-y * 100).toFixed(0)} cm below the floor at t=${t}`);

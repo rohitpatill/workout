@@ -31,15 +31,16 @@ export const ON_FLOOR = { handFwd: [0, 0, 1], handPalm: [0, -1, 0] };
 
 // Straight body supported on the toes with the chest at height h (push-up, plank).
 export function plankBody(h) {
-  const a = Math.asin((h - 0.1) / 1.4);
+  // On the toes the ankle joint sits about 14 cm above the floor (the ball of the foot is down).
+  const a = Math.asin((h - 0.14) / 1.4);
   const d = [0, Math.sin(a), Math.cos(a)];
-  const ankle = [0, 0.1, -1.36];
+  const ankle = [0, 0.14, -1.36];
   return {
     pelvis: add(ankle, d, 0.9),
     lean: 90 - (a * 180) / Math.PI,
     headLean: 90 - (a * 180) / Math.PI - 18,
-    foot: [0.09, 0.1, -1.36],
-    toe: [0, -1, 0.35],
+    foot: [0.09, 0.14, -1.36],
+    toe: [0, -0.75, 0.66],
     knee: [0, -1, 0],
   };
 }

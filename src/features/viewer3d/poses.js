@@ -9,6 +9,9 @@
 // A plain field is mirrored to both sides; the A / B suffix sets one side.
 import { torsoDir, frontDir, chestOf } from './rig.js';
 import * as P from './props.js';
+import { BODYWEIGHT_ANIMS } from './animations/bodyweight.js';
+import { CONDITIONING_ANIMS } from './animations/conditioning.js';
+import { STRETCH_ANIMS } from './animations/stretches.js';
 import { FRONT, L, ON_FLOOR, QUARTER, SEATED_FEET, SIDE, add, allFours, armFK, norm, plankBody, rad, sh } from './pose-kit.js';
 
 function curl(t, { lean = 0, pelvis = [0, 0.95, 0], upper = [0.06, -1, 0.03], from = 8, to = 140 }) {
@@ -41,7 +44,8 @@ function pulldown(width) {
       headLean: L(-12, -8, t),
       foot: [0.17, 0.086, 0.36],
       knee: [0, 1, 0.4],
-      hand: L([width, 1.56, 0.04], [width - 0.03, 1.1, 0.13], t),
+      // A wider grip cannot reach as high: the arms are at an angle.
+      hand: L([width, width > 0.45 ? 1.44 : 1.53, 0.04], [width - 0.03, 1.1, 0.13], t),
       elbow: [0.6, -1, -0.35],
     }),
     props: (pts) => {
@@ -113,6 +117,7 @@ const station = (id, at, handle) => [...handle.specs, ...P.cableStation(id, at, 
 const GYM = {
   inclineDbPress: {
     cam: QUARTER,
+    look: [0, 0.8, 0],
     pose: (t) => ({
       pelvis: [0, 0.5, 0],
       lean: -40,
@@ -140,7 +145,7 @@ const GYM = {
 
   machineChestPress: leverPress({ py: 1.72, pz: 0.02, r: 0.75, a0: 5, a1: 37 }),
 
-  inclineMachinePress: leverPress({ py: 1.76, pz: -0.25, r: 0.82, a0: 25, a1: 57 }),
+  inclineMachinePress: leverPress({ py: 1.76, pz: -0.25, r: 0.82, a0: 25, a1: 50 }),
 
   seatedDbPress: {
     cam: FRONT,
@@ -386,7 +391,7 @@ const GYM = {
       foot: L([0.15, 0.66, 0.37], [0.15, 0.88, 0.63], t),
       knee: [0.2, 1, -0.2],
       toe: [0, 0.77, -0.64],
-      hand: [0.31, 0.3, 0.12],
+      hand: [0.31, 0.33, 0.02],
       elbow: [0.5, 0, -1],
       gripR: 0.016,
     }),
@@ -416,7 +421,7 @@ const GYM = {
           ...P.plates([sd * 0.47, on[0], on[1]], [sd, 0, 0], 0.2, 2),
           P.tube([sd * 0.25, on[0], on[1]], [sd * 0.25, c[1], c[2]], 0.022),
           // hand grip beside the seat
-          P.tube([sd * 0.31, 0.03, 0.12], [sd * 0.31, 0.24, 0.12], 0.018),
+          P.tube([sd * 0.31, 0.03, 0.02], [sd * 0.31, 0.27, 0.02], 0.018),
         ]),
         P.tube([-0.4, on[0], on[1]], [0.4, on[0], on[1]], 0.026),
         P.tube([-0.4, top[0], top[1]], [0.4, top[0], top[1]]),
@@ -429,6 +434,7 @@ const GYM = {
 
   gobletSquat: {
     cam: QUARTER,
+    look: [0, 0.8, 0],
     pose: (t) => {
       const pelvis = L([0, 0.5, -0.24], [0, 0.95, 0], t);
       const lean = L(26, 3, t);
@@ -497,7 +503,7 @@ const GYM = {
         foot: add([0.1, 0.62, 0.43], [0, -Math.cos(b), Math.sin(b)], 0.46),
         knee: [0, 1, 1],
         toe: [0, Math.sin(b), Math.cos(b)],
-        hand: [0.29, 0.53, 0.08],
+        hand: [0.29, 0.6, 0.0],
         elbow: [0.4, 0, -1],
         gripR: 0.016,
       };
@@ -522,7 +528,7 @@ const GYM = {
         P.cyl([-0.24, r[1], r[2]], [0.24, r[1], r[2]], 0.05, 'pad'),
         P.cyl(mid, [mid[0] + 0.16, mid[1], mid[2]], 0.02, 'chrome'),
         ...P.plates([mid[0] + 0.04, mid[1], mid[2]], [1, 0, 0], 0.13, 1),
-        ...[-1, 1].map((sd) => P.tube([sd * 0.29, 0.53, 0.08], [sd * 0.2, 0.46, 0.08], 0.016)),
+        ...[-1, 1].map((sd) => P.tube([sd * 0.29, 0.6, 0.0], [sd * 0.2, 0.46, 0.0], 0.016)),
         ...P.grips(pts, 0.12),
       ];
     },
@@ -632,7 +638,7 @@ const GYM = {
         handPalm: [0, -1, 0],
         curl: 0.9,
         gripR: 0.022,
-        foot: add(pelvis, [0.1, -0.72, -0.38]),
+        foot: add(pelvis, L([0.1, -0.45, -0.5], [0.1, -0.72, -0.38], t)),
         knee: [0, 0, 1],
         toe: [0, -1, -0.3],
       };
@@ -705,16 +711,15 @@ const GYM = {
   rdl: {
     cam: SIDE,
     look: [0, 0.8, 0.1],
-    pose: (t) => ({
-      pelvis: L([0, 0.9, -0.24], [0, 0.95, 0], t),
-      lean: L(70, 0, t),
-      headLean: L(45, 0, t),
-      foot: [0.13, 0.086, 0],
-      knee: [0.1, 0, 1],
-      hand: L([0.22, 0.5, 0.15], [0.22, 0.89, 0.13], t),
-      elbow: [0.3, 0, -1],
-      grip: -1,
-    }),
+    pose: (t) => {
+      const pelvis = L([0, 0.9, -0.24], [0, 0.95, 0], t);
+      const lean = L(70, 0, t);
+      const s = sh(pelvis, lean);
+      // The bar hangs from straight arms and stays close to the legs.
+      const z = L(0.15, 0.1, t);
+      const y = s[1] - Math.sqrt(0.555 ** 2 - (z - s[2]) ** 2);
+      return { pelvis, lean, headLean: L(45, 0, t), foot: [0.13, 0.086, 0], knee: [0.1, 0, 1], hand: [0.22, y, z], elbow: [0.3, 0, -1], grip: -1 };
+    },
     props: (pts) => P.bar(pts, 1.8, true),
   },
 
@@ -877,4 +882,4 @@ const GYM = {
   },
 };
 
-export const ANIMS = { ...GYM };
+export const ANIMS = { ...GYM, ...BODYWEIGHT_ANIMS, ...CONDITIONING_ANIMS, ...STRETCH_ANIMS };

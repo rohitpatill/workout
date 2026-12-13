@@ -10,6 +10,7 @@
 //      an exercise already used this week is avoided when there is an alternative.
 //   4. Experience and goal set the sets, reps and rest.
 //   5. Starting weights are the reference weights scaled to the person.
+//   6. Fat-loss plans end two sessions with cardio; every session ends with stretches.
 import { EXERCISES } from '../exercise/exercises.js';
 import { COMPOUND_ROLES, LOWER_BODY_ROLES, exercisesWithRole, stressOf, traitsOf } from '../exercise/exercise-meta.js';
 import { LOADS } from '../workout/loads.js';
@@ -61,7 +62,22 @@ const FALLBACK = {
 
 const EQUIPMENT_ALLOWS = { gym: ['gym', 'dumbbells', 'none'], dumbbells: ['dumbbells', 'none'], none: ['none'] };
 const EACH_SIDE = ['one-arm-db-row', 'side-plank', 'dead-bug', 'bird-dog', 'pallof-press'];
-const EACH_LEG = ['bulgarian-split-squat'];
+const EACH_LEG = ['bulgarian-split-squat', 'reverse-lunge', 'step-up', 'single-leg-glute-bridge'];
+// Bodyweight moves a beginner can do well, and ones that need a base of strength first.
+const BEGINNER_FRIENDLY = ['incline-push-up', 'bodyweight-squat', 'glute-bridge', 'step-up', 'crunch'];
+const NEEDS_STRENGTH = ['pike-push-up', 'dips', 'hanging-knee-raise', 'bench-dip', 'single-leg-glute-bridge'];
+// Stretches offered at the end of a session, by the kind of day.
+const COOLDOWN = {
+  full: ['lying-hamstring-stretch', 'chest-opener', 'hip-flexor-stretch'],
+  upper: ['cross-body-shoulder-stretch', 'chest-opener', 'child-pose'],
+  lower: ['hip-flexor-stretch', 'lying-hamstring-stretch', 'figure-four-stretch'],
+  push: ['chest-opener', 'cross-body-shoulder-stretch', 'child-pose'],
+  pull: ['child-pose', 'cross-body-shoulder-stretch', 'chest-opener'],
+  legs: ['hip-flexor-stretch', 'figure-four-stretch', 'lying-hamstring-stretch'],
+};
+// Loaded hip hinges: with a back history the weight is never raised inside a session.
+const HINGE_LIFTS = ['rdl', 'db-romanian-deadlift'];
+const TWO_SIDED_STRETCHES = ['child-pose', 'chest-opener', 'cobra-stretch'];
 const AREA_NAME = { lower_back: 'lower back', neck: 'neck', shoulder: 'shoulder', elbow: 'elbow', wrist: 'wrist', hip: 'hip', knee: 'knee', ankle: 'ankle' };
 
 // ---------- choosing exercises ----------
@@ -73,6 +89,8 @@ function injuryOn(exId, injuries, statuses) {
 
 function usable(exId, a) {
   const t = traitsOf(exId);
+  if (!t || !EXERCISES[exId]) return false;
+  if (a.experience === 'new' && NEEDS_STRENGTH.includes(exId)) return false;
   // Lifts that need practice to do safely are not given to someone new to training.
   if (t.technical && a.experience === 'new') return false;
   return EQUIPMENT_ALLOWS[a.equipment].includes(t.needs) && !injuryOn(exId, a.injuries, ['painful']);
@@ -82,10 +100,13 @@ function score(exId, index, a, usedThisWeek) {
   const t = traitsOf(exId);
   let s = -index * 0.1; // earlier in the list is the more standard choice
   if (a.experience === 'new' && t.supported) s += 2;
+  if (a.experience === 'new' && BEGINNER_FRIENDLY.includes(exId)) s += 1.5;
   if ((a.experience === 'returning' || a.experience === 'active') && !t.supported && COMPOUND_ROLES.includes(t.role)) s += 1;
   if (injuryOn(exId, a.injuries, ['mild'])) s += t.supported ? 1 : -3;
   if (injuryOn(exId, a.injuries, ['cleared'])) s += t.supported ? 1 : -1.5;
-  s -= 4 * (usedThisWeek[exId] ?? 0);
+  // Someone past the beginner stage progresses better with a weight they can increase.
+  if (a.experience !== 'new' && t.needs !== 'none') s += 2.5;
+  s -= 2 * (usedThisWeek[exId] ?? 0);
   return s;
 }
 
@@ -125,15 +146,23 @@ function prescription(exId, a, compoundsSoFar) {
   } else if (COMPOUND_ROLES.includes(t.role)) {
     const main = seasoned && compoundsSoFar < 2;
     sets = main ? 4 : 3;
-    const bodyweight = unit === 'reps';
-    reps = (bodyweight ? (beginner ? '6–10' : level === 'some' ? '8–15' : '12–20') : main ? '8–10' : beginner ? '10–12' : level === 'some' ? '8–12' : '10–12') + tail;
-    if (exId === 'glute-bridge') reps = '12–15';
-    if (exId === 'dips') reps = '6–10';
-    if (exId === 'back-extension') reps = '10–12';
-    rest = 90;
+    if (unit === 'reps') {
+      // Bodyweight: legs take more reps than pushing; back and hip-hinge moves stay moderate.
+      const legs = LOWER_BODY_ROLES.includes(t.role) && t.role !== 'hinge';
+      const back = t.role === 'row' || t.role === 'hinge';
+      reps = back ? '10–12' : legs ? (beginner ? '10–12' : level === 'some' ? '12–15' : '15–20') : beginner ? '6–10' : level === 'some' ? '8–15' : '12–20';
+      if (exId === 'glute-bridge') reps = '12–15';
+      if (exId === 'dips') reps = '6–10';
+      if (tail) reps = legs ? (beginner ? '8–10' : '10–12') : reps;
+      reps += tail;
+      rest = 75;
+    } else {
+      reps = (main ? '8–10' : beginner ? '10–12' : level === 'some' ? '8–12' : '10–12') + tail;
+      rest = 90;
+    }
   } else {
     sets = beginner ? 2 : 3;
-    reps = `12–15${tail}`;
+    reps = `${unit === 'reps' ? (beginner ? '8–10' : '10–15') : '12–15'}${tail}`;
     rest = 60;
   }
   if (a.goal === 'general_fitness') sets = Math.min(sets, 3);
@@ -171,10 +200,10 @@ export function scaledLoad(exId, a) {
   const hi = Math.max(lo + base.step, roundLoad(base.kg[1] * f, base.per));
   const out = { kg: [lo, hi], per: base.per, step: base.step };
   // Hinging with a history of back trouble: never add weight inside a session.
-  if (exId === 'rdl' && a.injuries.some((i) => i.area === 'lower_back')) {
+  if (HINGE_LIFTS.includes(exId) && a.injuries.some((i) => i.area === 'lower_back')) {
     out.hold = true;
     out.note = 'Add 5 kg a week only if there was no pain during the lift and none the next morning.';
-  } else if (base.note && exId !== 'rdl') out.note = base.note;
+  } else if (base.note && !HINGE_LIFTS.includes(exId)) out.note = base.note;
   return out;
 }
 
@@ -209,16 +238,36 @@ export function generateWorkout(a) {
       items.push(prescription(exId, a, compounds));
       if (COMPOUND_ROLES.includes(traitsOf(exId).role)) compounds += 1;
     }
+    // If equipment or injuries left the session short, fill it with core work.
+    for (let i = 0; i < 2 && items.length < Math.min(limit, 5); i++) {
+      const exId = pick('core', a, usedThisWeek, usedToday);
+      if (!exId) break;
+      usedToday.add(exId);
+      items.push(prescription(exId, a, compounds));
+    }
     for (const id of usedToday) usedThisWeek[id] = (usedThisWeek[id] ?? 0) + 1;
     seen[key] = (seen[key] ?? 0) + 1;
     const repeated = split.filter((s) => s[1] === key).length > 1;
-    return { id: `g${dow}`, dow, short: SHORT[dow], name: repeated ? `${title} ${'AB'[seen[key] - 1]}` : title, focus: focusOf(items), items };
+    return { id: `g${dow}`, dow, short: SHORT[dow], name: repeated ? `${title} ${'AB'[seen[key] - 1]}` : title, focus: focusOf(items), items, strength: items.length };
   });
 
-  // Fat loss in a gym: finish up to two sessions with an incline walk.
-  if (a.goal === 'fat_loss' && a.session_minutes >= 45 && usable('incline-walk', a)) {
-    days.slice(0, 2).forEach((d) => d.items.push({ ex: 'incline-walk', sets: 1, reps: a.session_minutes >= 60 ? '10–15 min' : '10 min', rest: 0 }));
+  // Fat loss: finish up to two sessions with cardio. In a gym that is an incline walk;
+  // otherwise short rounds of whatever cardio move fits.
+  if (a.goal === 'fat_loss' && a.session_minutes >= 45) {
+    const cardio = exercisesWithRole('cardio').filter((id) => usable(id, a));
+    days.slice(0, 2).forEach((d, i) => {
+      if (cardio.includes('incline-walk')) d.items.push({ ex: 'incline-walk', sets: 1, reps: a.session_minutes >= 60 ? '10–15 min' : '10 min', rest: 0 });
+      else if (cardio.length) d.items.push({ ex: cardio[i % cardio.length], sets: 3, reps: a.experience === 'new' ? '20 sec' : '30 sec', rest: 30 });
+    });
   }
+
+  // Cool-down: one stretch after a short session, two otherwise, matched to the day.
+  split.forEach(([dow, key]) => {
+    const day = days.find((d) => d.dow === dow);
+    const kind = key.startsWith('full') ? 'full' : key;
+    const stretches = COOLDOWN[kind].filter((id) => usable(id, a)).slice(0, a.session_minutes <= 30 ? 1 : 2);
+    for (const ex of stretches) day.items.push({ ex, sets: 1, reps: TWO_SIDED_STRETCHES.includes(ex) ? '30 sec' : '30 sec each side', rest: 0 });
+  });
 
   const warmup = exercisesWithRole('mobility')
     .concat(['bird-dog', 'dead-bug', 'glute-bridge'])
@@ -230,5 +279,7 @@ export function generateWorkout(a) {
     const load = scaledLoad(item.ex, a);
     if (load) loads[item.ex] = load;
   }
-  return { version: 1, warmup, days: days.filter((d) => d.items.length), notes: notes(a), loads };
+  // A day with no strength exercise at all is dropped rather than left as stretches only.
+  const kept = days.filter((d) => d.strength > 0).map(({ strength: _strength, ...d }) => d);
+  return { version: 1, warmup, days: kept, notes: notes(a), loads };
 }

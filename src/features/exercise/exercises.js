@@ -1,7 +1,10 @@
 // Exercise library. `anim` is a key in three/poses.js, `hl` the body parts to highlight,
 // `cue` the labels shown while lifting and lowering. `unit` is 'kg' (weight + reps),
 // 'reps' (bodyweight) or 'sec' (timed hold).
-export const EXERCISES = {
+import { LIBRARY_EXERCISES } from './library/index.js';
+
+// The gym exercises of the original plan. Later batches live in ./library/.
+const GYM_EXERCISES = {
   'incline-db-press': {
     name: 'Incline dumbbell press',
     anim: 'inclineDbPress',
@@ -651,5 +654,7 @@ export const EXERCISES = {
     avoid: ['Arching the lower back to get higher.', 'Feet too far from your hips.'],
   },
 };
+
+export const EXERCISES = { ...GYM_EXERCISES, ...LIBRARY_EXERCISES };
 
 export const videoUrl = (name) => `https://www.youtube.com/results?search_query=${encodeURIComponent(name + ' proper form')}`;

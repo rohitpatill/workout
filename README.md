@@ -56,7 +56,7 @@ src/
     plans/             saved plans list and the plan builder
     generator/         builds a workout plan and a diet from the profile answers, by fixed rules
     workout/           current plan, plan storage, starting weights, weight suggestions
-    exercise/          exercise screen and instructions
+    exercise/          exercise screen, instructions and tags; later batches in exercise/library/
     diet/
     progress/
     viewer3d/          3D figure, equipment, animations (downloaded on demand)
@@ -74,6 +74,7 @@ Conventions:
 - Features import from `shared/` and from another feature's public files, never from `app/`.
 - Only `shared/cloud.js` creates the backend client; only `shared/store.js` touches `localStorage`.
 - Open `#/debug` to see a contact sheet of every 3D animation.
+- Adding exercises is described in `docs/authoring-exercises.md`; `node scripts/check-poses.mjs <file>` checks an animation file.
 
 ## Credits
 
