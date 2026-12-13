@@ -59,7 +59,8 @@ export const STRETCH_ANIMS = {
       pelvis: [0, 0.12, 0],
       lean: L(90, 52, t),
       headLean: L(90, 72, t),
-      hand: L([0.26, 0.03, 0.36], [0.21, 0.03, 0.58], t),
+      // The hands stay under the shoulders, which move back as the chest lifts.
+      hand: L([0.26, 0.03, 0.4], [0.22, 0.03, 0.44], t),
       elbow: L([1, 0.4, -0.4], [0.4, 0.3, -1], t),
       ...ON_FLOOR,
       foot: [0.1, 0.09, -0.89],
@@ -84,7 +85,8 @@ export const STRETCH_ANIMS = {
       const ankle = add(knee, dir(psi), 0.45);
       const grab = add(knee, dir(psi), 0.15);
       const S = sh(pelvis, lean);
-      const s = ease(0.3, 0.9, t);
+      // The hands set off as the knee does and meet the shin as soon as it comes within reach.
+      const s = ease(0.05, 0.6, t);
       return {
         pelvis,
         lean,
@@ -124,7 +126,7 @@ export const STRETCH_ANIMS = {
       const ankA = L([0.12, 0.086, 0.45], [-0.06, rest[1], rest[2]], sA);
       const back = add(add(hipB, dB, 0.2), quad, -0.07); // behind B's thigh
       const S = sh(pelvis, lean);
-      const sH = ease(0.4, 0.85, t);
+      const sH = ease(0.15, 0.65, t);
       return {
         pelvis,
         lean,
@@ -158,7 +160,7 @@ export const STRETCH_ANIMS = {
       const hipA = [0.1, 0.12, 0];
       const hold = add(add(hipA, d, L(0.12, 0.26, t)), back, 0.075);
       const S = sh(pelvis, lean);
-      const s = ease(0.25, 0.8, t);
+      const s = ease(0.05, 0.55, t);
       return {
         pelvis,
         lean,
