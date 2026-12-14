@@ -89,7 +89,7 @@ export function recapView(root, [date = dateKey()]) {
       ${r.volume ? `<p class="small muted">${pictured(r.volume)} Weight × reps of every completed set.</p>` : '<p class="small muted">No weighted sets, so there is no kg total for this session.</p>'}
       <p>${esc(compare)}</p>
       <button class="btn wide" data-a="share">${ICON.share} Share this workout</button>
-      <p class="small muted">Shares a card with these totals, your new bests, the muscles worked and your first name. Anyone with the link can see it.</p>
+      <p class="small muted">Sends a picture of this card: your totals, new bests, muscles worked and your name. You can change the name in Settings.</p>
     </div>
     ${
       bests.length

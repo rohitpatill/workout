@@ -1,6 +1,8 @@
-// The public page for a shared workout card (#/s/<code>). It is shown to anyone with the
-// link, signed in or not, and reads nothing from any account: the card is in the link.
-import { ICON, esc } from '../../shared/ui.js';
+// Sharing a workout: a picture of the card with a short message (shareRecap), and the public
+// page for card links (#/s/<code>). The app no longer makes card links, because they were
+// too long to look good in a chat, but links already sent keep working. The page is shown
+// to anyone, signed in or not, and reads nothing from any account: the card is in the link.
+import { esc } from '../../shared/ui.js';
 import { bodyMapHtml, mountBodyMap } from '../analytics/bodymap.js';
 import { cardImage } from './share-image.js';
 import { decodeCard, encodeCard, topMuscles } from './share.js';
@@ -65,16 +67,17 @@ export function shareView(root, code, { signedIn = false } = {}) {
 }
 
 /**
- * Shares a recap: the phone's share sheet with the picture and the link where the browser
- * allows it, the link alone where it does not, and a copied link as the last resort.
- * Returns a short message to show the person, or '' when the share sheet took over.
+ * Shares a recap as a picture of the card with a short message and the site's address.
+ * The phone's share sheet is used where the browser has one; otherwise the message is
+ * copied. Returns a short message to show the person, or '' when the share sheet took over.
  */
 export async function shareRecap({ name, recap, load, nameOf, unitOf }) {
-  const code = encodeCard({ name, recap, load, nameOf, unitOf });
-  const card = decodeCard(code);
+  const card = decodeCard(encodeCard({ name, recap, load, nameOf, unitOf }));
   if (!card) return 'There is nothing to share for this day yet.';
-  const url = `${location.origin}/#/s/${code}`;
-  const text = `${card.sets} set${card.sets === 1 ? '' : 's'}, ${card.exercises} exercise${card.exercises === 1 ? '' : 's'}${card.volume ? `, ${card.volume.toLocaleString()} kg lifted` : ''}${card.bests.length ? ` and ${card.bests.length} new best${card.bests.length === 1 ? '' : 's'}` : ''}. See my workout on Forge:`;
+  const count = (n, word) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
+  const totals = [count(card.sets, 'set'), count(card.exercises, 'exercise'), card.volume ? `${card.volume.toLocaleString()} kg lifted` : ''].filter(Boolean).join(', ');
+  const text = `${totals}${card.bests.length ? ` and ${count(card.bests.length, 'new best')}` : ''}.\nStart your journey on Forge:`;
+  const url = location.origin;
   try {
     const blob = await cardImage(card, { dateText: longDate(card.date), host: location.host });
     const file = blob && new File([blob], `forge-workout-${card.date}.png`, { type: 'image/png' });
@@ -91,10 +94,8 @@ export async function shareRecap({ name, recap, load, nameOf, unitOf }) {
   }
   try {
     await navigator.clipboard.writeText(`${text} ${url}`);
-    return 'Link copied. Paste it into any chat.';
+    return 'Message copied. Paste it into any chat.';
   } catch {
-    return url;
+    return 'Sharing is not available in this browser.';
   }
 }
-
-export const SHARE_ICON = ICON.share;
