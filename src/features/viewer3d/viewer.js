@@ -85,17 +85,19 @@ function buildStage(renderer) {
   stage.add(props.group);
   scene.add(stage);
 
-  const state = { man: null, highlight: [] };
+  const state = { man: null, heat: {} };
   const setFigure = (man) => {
     if (state.man) stage.remove(state.man.group);
     state.man = man;
     stage.add(man.group);
-    man.setHighlight(state.highlight);
+    man.setHeat(state.heat);
   };
-  const setHighlight = (keys) => {
-    state.highlight = keys;
-    state.man?.setHighlight(keys);
+  // Levels per muscle region, 0 to 1.
+  const setHeat = (levels) => {
+    state.heat = levels;
+    state.man?.setHeat(levels);
   };
+  const setHighlight = (keys) => setHeat(Object.fromEntries(keys.map((k) => [k, 1])));
   const apply = (anim, t) => {
     if (!state.man) return;
     const pose = anim.pose(t);
@@ -127,7 +129,7 @@ function buildStage(renderer) {
     floorMap.dispose();
     env.dispose();
   };
-  return { scene, apply, prime, dispose, setFigure, setHighlight, toWorld, ready: () => !!state.man };
+  return { scene, apply, prime, dispose, setFigure, setHighlight, setHeat, toWorld, ready: () => !!state.man };
 }
 
 // Realistic figure if the model loads, the simple mannequin if it does not.
@@ -294,6 +296,96 @@ export function createViewer(container, animKey, { highlight = [], onPhase } = {
       renderer.setAnimationLoop(null);
       ro.disconnect();
       timer.dispose();
+      controls.dispose();
+      stage.dispose();
+      renderer.dispose();
+      renderer.domElement.remove();
+    },
+  };
+}
+
+// A relaxed standing pose with the arms held a little away from the body, so the chest,
+// the sides and the arms can all be seen.
+const STANDING = {
+  look: [0, 0.93, 0],
+  cam: [0, 1.0, 3.45],
+  pose: () => ({ pelvis: [0, 0.95, 0], hand: [0.4, 0.95, 0.03], elbow: [0.6, -0.2, -1], curl: 0.15 }),
+};
+
+/**
+ * The figure standing still, coloured by how much each muscle region was worked
+ * (levels 0 to 1). Swipe sideways to turn it; it also turns slowly by itself until touched.
+ */
+export function createBodyMap(container, levels = {}) {
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+  } catch {
+    container.innerHTML = '<div class="viewer-fallback">3D view is not available on this device.</div>';
+    return { setHeat() {}, setView() {}, dispose() {} };
+  }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  setupRenderer(renderer);
+  container.appendChild(renderer.domElement);
+  const stage = buildStage(renderer);
+  stage.setHeat(levels);
+  let disposed = false;
+  loadFigure().then((man) => {
+    if (disposed) return;
+    stage.setFigure(man);
+  });
+
+  const camera = new THREE.PerspectiveCamera(34, 1, 0.05, 50);
+  const canvas = renderer.domElement;
+  const stopWheel = (e) => e.stopImmediatePropagation(); // the wheel scrolls the page
+  canvas.addEventListener('wheel', stopWheel);
+  const controls = new OrbitControls(camera, canvas);
+  canvas.style.touchAction = 'pan-y';
+  controls.enableDamping = true;
+  controls.enablePan = false;
+  controls.enableZoom = false;
+  controls.autoRotate = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  controls.autoRotateSpeed = 1.6;
+  controls.addEventListener('start', () => (controls.autoRotate = false));
+
+  const place = (side = 1) => {
+    const look = frame(camera, STANDING, container.clientWidth / Math.max(container.clientHeight, 1));
+    if (side < 0) camera.position.z = -camera.position.z;
+    controls.target.set(look[0], look[1], look[2]);
+    // Keep the camera at its own height: the figure only turns.
+    controls.minPolarAngle = controls.maxPolarAngle = Math.acos((camera.position.y - look[1]) / camera.position.distanceTo(controls.target));
+    controls.update();
+  };
+  const resize = () => {
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  };
+  resize();
+  place();
+  const ro = new ResizeObserver(resize);
+  ro.observe(container);
+  renderer.setAnimationLoop(() => {
+    stage.apply(STANDING, 0);
+    controls.update();
+    renderer.render(stage.scene, camera);
+  });
+
+  return {
+    setHeat: (next) => stage.setHeat(next),
+    /** 'front' or 'back'. Stops the slow turn. */
+    setView(name) {
+      controls.autoRotate = false;
+      place(name === 'back' ? -1 : 1);
+    },
+    dispose() {
+      disposed = true;
+      canvas.removeEventListener('wheel', stopWheel);
+      renderer.setAnimationLoop(null);
+      ro.disconnect();
       controls.dispose();
       stage.dispose();
       renderer.dispose();

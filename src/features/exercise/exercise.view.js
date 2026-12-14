@@ -1,7 +1,7 @@
 import { videoUrl } from './exercises.js';
 import { backNoteTitle, exerciseInfo } from './exercise-info.js';
 import { warmup, dayById } from '../workout/plan.js';
-import { dateKey, dayLog, peekDay, lastSets, save } from '../../shared/store.js';
+import { dateKey, dayLog, peekDay, lastSets, save, trainedDates } from '../../shared/store.js';
 import { startRest } from '../../shared/timer.js';
 import { coach, repRange } from '../workout/coach.js';
 import { ICON, esc, fmtShort } from '../../shared/ui.js';
@@ -55,7 +55,7 @@ export function exerciseView(root, [id], query) {
     <a class="btn ghost wide" href="${videoUrl(ex.name)}" target="_blank" rel="noopener">Watch a real video demo</a>
     <div class="row gap nav2">
       ${prev ? `<a class="btn ghost" href="#/ex/${prev.ex}?d=${query.d}">${ICON.back} Previous</a>` : '<span></span>'}
-      ${next ? `<a class="btn" href="#/ex/${next.ex}?d=${query.d}">Next: ${esc(exerciseInfo(next.ex).name)} ${ICON.chev}</a>` : `<a class="btn" href="${query.d && query.d !== 'warmup' ? '#/day/' + query.d : '#/plan'}">Finish</a>`}
+      ${next ? `<a class="btn" href="#/ex/${next.ex}?d=${query.d}">Next: ${esc(exerciseInfo(next.ex).name)} ${ICON.chev}</a>` : `<a class="btn" data-a="finish" href="${query.d && query.d !== 'warmup' ? '#/day/' + query.d : '#/plan'}">Finish</a>`}
     </div>`;
 
   const cueEl = root.querySelector('.cue');
@@ -146,7 +146,10 @@ export function exerciseView(root, [id], query) {
       viewer.setView(VIEWS[viewIdx][0]);
       btn.textContent = VIEWS[viewIdx][1];
     } else if (a === 'full') setFull(!full);
-    else if (a === 'zin') viewer.zoom(0.8);
+    else if (a === 'finish') {
+      // The last exercise of a workout leads to the recap once something has been logged.
+      if (query.d && query.d !== 'warmup' && trainedDates().includes(date)) btn.href = '#/recap';
+    } else if (a === 'zin') viewer.zoom(0.8);
     else if (a === 'zout') viewer.zoom(1.25);
     else if (a === 'add') {
       setAt(rows());

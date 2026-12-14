@@ -62,5 +62,6 @@ export function dayView(root, [id]) {
     ${SECTIONS.map(([part, title]) => {
       const items = day.items.filter((it) => (it.part ?? 'main') === part);
       return items.length ? `<h3>${title}</h3><div class="card list">${items.map((it, i) => exRow(it, day.id, date, i + 1)).join('')}</div>` : '';
-    }).join('')}`;
+    }).join('')}
+    ${day.items.some((it) => doneCount(date, it.ex)) ? '<a class="btn wide" href="#/recap">See today’s recap</a>' : ''}`;
 }

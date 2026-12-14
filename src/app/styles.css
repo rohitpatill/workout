@@ -1276,3 +1276,246 @@ a.row.hist > span:last-child {
   white-space: nowrap;
   flex: none;
 }
+
+/* stats: insights, weekly report, calendar, muscle map, recap */
+.stepper button:disabled {
+  opacity: 0.35;
+}
+.card.slim {
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+.insights {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.insights li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 15px;
+}
+.sign {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 800;
+  background: var(--surface2);
+  color: var(--muted);
+}
+.insights .t-good .sign {
+  background: rgba(54, 211, 153, 0.16);
+  color: var(--good);
+}
+.insights .t-warn .sign {
+  background: rgba(255, 122, 61, 0.16);
+  color: var(--accent);
+}
+.weekdots {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--muted);
+}
+.weekdots span {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+}
+.weekdots i {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line);
+  display: grid;
+  place-items: center;
+}
+.weekdots .on i {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #2b1205;
+}
+.weekdots .now {
+  color: var(--text);
+  font-weight: 700;
+}
+.weekdots .now i {
+  border-color: var(--text);
+}
+.weekdots .later i {
+  border-style: dashed;
+}
+.weekdots svg {
+  width: 16px;
+  height: 16px;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.tile {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+  padding: 12px;
+  background: var(--bg);
+  border-radius: 12px;
+  min-width: 0;
+}
+.tile b {
+  font-size: 22px;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.tile b em {
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.tile span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.tile small {
+  font-size: 12px;
+  color: var(--text);
+  opacity: 0.85;
+}
+.tile .bar {
+  margin-top: 6px;
+}
+.cal {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+}
+.cal-head {
+  text-align: center;
+  font-size: 11px;
+  color: var(--muted);
+}
+.cal-day {
+  position: relative;
+  aspect-ratio: 1;
+  min-height: 40px;
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.cal-day.out {
+  background: none;
+}
+.cal-day:disabled {
+  color: var(--muted);
+  opacity: 0.45;
+}
+.cal-day.lv1 {
+  background: rgba(255, 122, 61, 0.24);
+}
+.cal-day.lv2 {
+  background: rgba(255, 122, 61, 0.52);
+}
+.cal-day.lv3 {
+  background: var(--accent);
+  color: #2b1205;
+  font-weight: 700;
+}
+.cal-day.now {
+  box-shadow: inset 0 0 0 1.5px var(--muted);
+}
+.cal-day.on {
+  box-shadow: inset 0 0 0 2px var(--text);
+}
+.cal-day em {
+  position: absolute;
+  bottom: 4px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+}
+.cal i.m,
+.cal i.w,
+.cal-key i {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.cal i.w,
+.cal-key i.w {
+  background: none;
+  box-shadow: inset 0 0 0 1.2px currentColor;
+}
+.cal-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.cal-key .cal-day {
+  width: 12px;
+  min-height: 0;
+  border-radius: 3px;
+}
+.cal-key i {
+  margin-left: 10px;
+  width: 6px;
+  height: 6px;
+  color: var(--text);
+}
+.cal-detail {
+  display: grid;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.cal-detail .row span:last-child {
+  text-align: right;
+}
+.viewer.bodymap {
+  height: min(52dvh, 420px);
+}
+.viewer.bodymap .vhint {
+  bottom: 14px;
+}
+.hero .stats.three b {
+  font-size: 26px;
+}
+.delta {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: var(--surface2);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.delta.up {
+  color: var(--text);
+}
+.delta.best {
+  background: rgba(54, 211, 153, 0.16);
+  color: var(--good);
+}
+.best-card {
+  border: 1px solid rgba(54, 211, 153, 0.35);
+}

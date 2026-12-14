@@ -242,12 +242,18 @@ export class Human {
   }
 
   setHighlight(keys = []) {
+    this.setHeat(Object.fromEntries(keys.map((k) => [k, 1])));
+  }
+
+  /** Colours each muscle region by a level from 0 (skin) to 1 (fully lit). */
+  setHeat(levels = {}) {
     const geo = this.body.geometry;
     const { regions, shorts } = geo.userData;
     const col = geo.attributes.color;
+    const lit = Object.entries(levels).filter(([k, v]) => regions[k] && v > 0);
     for (let i = 0; i < col.count; i++) {
       let h = 0;
-      for (const k of keys) if (regions[k]) h = Math.max(h, regions[k][i]);
+      for (const [k, v] of lit) h = Math.max(h, regions[k][i] * v);
       h = Math.min(1, h * 1.15) * (1 - 0.75 * shorts[i]);
       const s = shorts[i];
       col.setXYZ(

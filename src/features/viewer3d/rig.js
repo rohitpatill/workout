@@ -134,6 +134,11 @@ export class Mannequin {
     for (const p of this.parts) p.mesh.material = p.keys.some((k) => keys.includes(k)) ? this.matHot : this.matBody;
   }
 
+  /** The simple figure has two colours, so a region is lit from half strength up. */
+  setHeat(levels = {}) {
+    this.setHighlight(Object.keys(levels).filter((k) => levels[k] >= 0.5));
+  }
+
   update(pose) {
     const p = solve(pose);
     const m = this.m;

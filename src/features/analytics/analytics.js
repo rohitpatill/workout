@@ -6,11 +6,13 @@
 // were entered; bodyweight and timed sets add to the set count but not to the volume.
 
 const pad = (n) => String(n).padStart(2, '0');
-const key = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const parse = (k) => {
+export const toKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const key = toKey;
+export const parseKey = (k) => {
   const [y, m, d] = k.split('-').map(Number);
   return new Date(y, m - 1, d);
 };
+const parse = parseKey;
 
 /** The Monday of the week a date falls in, as a date key. */
 export function weekOf(dateKey) {
@@ -19,7 +21,7 @@ export function weekOf(dateKey) {
   return key(d);
 }
 
-const doneSets = (log) => Object.entries(log?.sets ?? {}).flatMap(([ex, sets]) => (sets ?? []).filter((s) => s?.done).map((s) => ({ ex, w: Number(s.w) || 0, r: Number(s.r) || 0 })));
+export const doneSets = (log) => Object.entries(log?.sets ?? {}).flatMap(([ex, sets]) => (sets ?? []).filter((s) => s?.done).map((s) => ({ ex, w: Number(s.w) || 0, r: Number(s.r) || 0 })));
 
 /** One record per day that has at least one done set, oldest first. */
 export function sessions(days) {

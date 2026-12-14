@@ -29,7 +29,8 @@ export function todayView(root) {
           <div class="row"><div><div class="eyebrow">${pickedDow === todayDow ? 'Today’s workout' : day.short + ' workout'}</div><h2>${esc(day.name)}</h2><p class="muted">${esc(day.focus)}</p></div>${ICON.chev}</div>
           ${bar(done, total)}
           <div class="row small"><span>${done} of ${total} sets done</span><b class="accent">${done === 0 ? 'Start' : done >= total ? 'Finished' : 'Continue'}</b></div>
-        </a>`;
+        </a>
+        ${pickedDow === todayDow && done > 0 ? `<a class="card link slim" href="#/recap"><div class="row"><span><b>Today’s recap</b><span class="small muted"> · totals, new bests, muscles worked</span></span>${ICON.chev}</div></a>` : ''}`;
     } else if (!hasPlan()) {
       workout = `<div class="card"><div class="eyebrow">Workout</div><h2>No plan yet</h2><p class="muted">Your account does not have a workout plan yet.</p><a class="btn" href="#/plans">Create a plan</a></div>`;
     } else {

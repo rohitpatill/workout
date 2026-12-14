@@ -66,7 +66,7 @@ export function progressView(root) {
         <div class="card"><b>${thisWeek}/${days().length || 6}</b><span>this week</span></div>
         <div class="card"><b>${trained.length}</b><span>workouts</span></div>
       </div>
-      <a class="card link" href="#/stats"><div class="row"><div><h3>Training stats</h3><p class="small muted">Workouts per week, weight lifted, sets by muscle group and strength by exercise.</p></div>${ICON.chev}</div></a>
+      <a class="card link" href="#/stats"><div class="row"><div><h3>Training stats</h3><p class="small muted">Your week, muscles worked, a calendar of every day and strength by exercise.</p></div>${ICON.chev}</div></a>
       <div class="card"><h3>Weight</h3>${chart(entries)}</div>
       <div class="card">
         <h3>Add a measurement</h3>
