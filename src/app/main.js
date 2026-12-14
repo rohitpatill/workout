@@ -2,6 +2,7 @@
 // keeps signed-out or unapproved users on the sign-in and access screens.
 import { ICON } from '../shared/ui.js';
 import { mountTimer } from '../shared/timer.js';
+import { mountToast } from '../shared/toast.js';
 import { useAccount } from '../shared/store.js';
 import { GATE, gate, initAuth, onAuthChange, user } from '../features/auth/auth.js';
 import { loginView } from '../features/auth/login.view.js';
@@ -9,12 +10,15 @@ import { gateView } from '../features/auth/gate.view.js';
 import { clearFitnessProfile, loadFitnessProfile, onboardingState } from '../features/onboarding/onboarding.api.js';
 import { onboardingView } from '../features/onboarding/onboarding.view.js';
 import { clearPlans, loadPlans, plansState, useBuiltInPlan } from '../features/workout/plans.api.js';
-import { hasPlan } from '../features/workout/plan.js';
+import { hasPlan, setOutsideLoad } from '../features/workout/plan.js';
+import { scaledLoad } from '../features/generator/workout-generator.js';
 import { saveGeneratedPlan, upgradeGeneratedPlan } from '../features/generator/generate.js';
 import { fitnessProfile } from '../features/onboarding/onboarding.api.js';
 import { setDefaultFigure } from '../features/viewer3d/figure-setting.js';
 import { onDownloaded, startSync, stopSync } from '../shared/sync.js';
 import { ROUTES, TABS } from './routes.js';
+import { shareView } from '../features/share/share.view.js';
+import { startOffline } from '../shared/install.js';
 
 const app = document.getElementById('app');
 app.innerHTML = `<main id="view"></main><div id="dock"></div><nav class="tabs">${TABS.map(
@@ -22,6 +26,7 @@ app.innerHTML = `<main id="view"></main><div id="dock"></div><nav class="tabs">$
 ).join('')}</nav>`;
 const view = document.getElementById('view');
 mountTimer(document.getElementById('dock'));
+mountToast(document.getElementById('dock'));
 
 let cleanup = null;
 // The user whose logs are being synced in the background, if any.
@@ -36,6 +41,15 @@ function route() {
   // With accounts switched on, the app itself is reachable only once the user has signed
   // in, accepted the notice and been approved. The database enforces the same rule.
   const state = gate();
+  // A shared workout card is public: anyone with the link sees it, signed in or not.
+  const shared = path.match(/^\/s\/([\w-]+)$/);
+  if (shared) {
+    app.classList.add('locked');
+    view.innerHTML = '';
+    window.scrollTo(0, 0);
+    cleanup = shareView(view, shared[1], { signedIn: state === GATE.OPEN }) ?? null;
+    return;
+  }
   app.classList.toggle('locked', state !== GATE.OPEN);
   if (state !== GATE.OPEN) {
     view.innerHTML = '';
@@ -76,6 +90,8 @@ function route() {
     return;
   }
   setDefaultFigure(fitnessProfile()?.sex);
+  // Starting weights for an exercise swapped in for the day, scaled to the person.
+  setOutsideLoad(fitnessProfile() ? (exId) => scaledLoad(exId, fitnessProfile()) : null);
   // A plan built from the profile by older rules is rebuilt once, in the background.
   if (user() && upgradedFor !== user().id) {
     upgradedFor = user().id;
@@ -114,7 +130,9 @@ async function start() {
       syncingFor = null;
       stopSync();
     }
-    if (location.hash && location.hash !== '#/') location.hash = '#/';
+    // A shared card stays on screen whoever is signed in.
+    if (location.hash.startsWith('#/s/')) route();
+    else if (location.hash && location.hash !== '#/') location.hash = '#/';
     else route();
   });
   // When another device's changes arrive, redraw, unless the person is typing.
@@ -125,3 +143,4 @@ async function start() {
   route();
 }
 start();
+startOffline();

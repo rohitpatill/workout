@@ -5,6 +5,9 @@ import { ICON, esc, fmtShort } from '../../shared/ui.js';
 import { hlOf, nameOf, unitOf } from './analytics.data.js';
 import { bodyMapHtml, mountBodyMap } from './bodymap.js';
 import { muscleLoad, sessionRecap } from './insights.js';
+import { shareRecap } from '../share/share.view.js';
+import { currentProfile } from '../auth/auth.js';
+import { toast } from '../../shared/toast.js';
 
 const num = (n) => Math.round(n).toLocaleString();
 const signed = (n, unit) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)} ${unit}`;
@@ -81,6 +84,8 @@ export function recapView(root, [date = dateKey()]) {
       </div>
       ${r.volume ? `<p class="small muted">${pictured(r.volume)} Weight × reps of every completed set.</p>` : '<p class="small muted">No weighted sets, so there is no kg total for this session.</p>'}
       <p>${esc(compare)}</p>
+      <button class="btn wide" data-a="share">${ICON.share} Share this workout</button>
+      <p class="small muted">Shares a card with these totals, your new bests, the muscles worked and your first name. Anyone with the link can see it.</p>
     </div>
     ${
       bests.length
@@ -94,10 +99,15 @@ export function recapView(root, [date = dateKey()]) {
     <div class="card list">${r.exercises.map(exerciseRow).join('')}</div>
     <div class="row gap nav2"><a class="btn ghost" href="#/stats">All stats</a><a class="btn" href="#/">Done</a></div>`;
 
-  const map = mountBodyMap(root, muscleLoad(days, date, date, hlOf).load);
-  root.onclick = (e) => {
+  const load = muscleLoad(days, date, date, hlOf).load;
+  const map = mountBodyMap(root, load);
+  root.onclick = async (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a;
-    if (a === 'map-front') map.view('front');
+    if (a === 'share') {
+      const name = (currentProfile()?.full_name ?? '').trim().split(/\s+/)[0] ?? '';
+      const message = await shareRecap({ name, recap: r, load, nameOf, unitOf });
+      if (message) toast(message, 5000);
+    } else if (a === 'map-front') map.view('front');
     else if (a === 'map-back') map.view('back');
   };
   return () => {

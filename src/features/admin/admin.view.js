@@ -47,7 +47,7 @@ export function adminView(root) {
   const paint = (loading = false) => {
     const me = user()?.id;
     root.innerHTML = `
-      <header class="top with-back"><a class="back" href="#/progress" aria-label="Back">${ICON.back}</a><div><div class="eyebrow">Admin</div><h1>People</h1></div></header>
+      <header class="top with-back"><a class="back" href="#/settings" aria-label="Back">${ICON.back}</a><div><div class="eyebrow">Admin</div><h1>People</h1></div></header>
       ${message ? `<p class="small" role="status">${esc(message)}</p>` : ''}
       ${loading ? '<p class="muted">Loading…</p>' : ''}
       ${GROUPS.map(([status, title]) => {

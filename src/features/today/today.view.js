@@ -1,5 +1,6 @@
 import { days, dayByDow, hasPlan } from '../workout/plan.js';
 import { followingOriginalPlan } from '../workout/plans.api.js';
+import { itemsOn } from '../workout/swap.data.js';
 import { meals, targets } from '../diet/diet.js';
 import { dateKey, dayLog, peekDay, doneCount, body, addBody, save } from '../../shared/store.js';
 import { fmtDate, bar, ICON, esc } from '../../shared/ui.js';
@@ -22,8 +23,9 @@ export function todayView(root) {
 
     let workout;
     if (day) {
-      const total = day.items.reduce((s, i) => s + i.sets, 0);
-      const done = day.items.reduce((s, i) => s + Math.min(i.sets, doneCount(date, i.ex)), 0);
+      const items = itemsOn(day, date);
+      const total = items.reduce((s, i) => s + i.sets, 0);
+      const done = items.reduce((s, i) => s + Math.min(i.sets, doneCount(date, i.ex)), 0);
       workout = `
         <a class="card link" href="#/day/${day.id}">
           <div class="row"><div><div class="eyebrow">${pickedDow === todayDow ? 'Today’s workout' : day.short + ' workout'}</div><h2>${esc(day.name)}</h2><p class="muted">${esc(day.focus)}</p></div>${ICON.chev}</div>
@@ -38,7 +40,7 @@ export function todayView(root) {
     }
 
     root.innerHTML = `
-      <header class="top"><div class="eyebrow">${fmtDate()}</div><h1>Today</h1></header>
+      <header class="top with-action"><div><div class="eyebrow">${fmtDate()}</div><h1>Today</h1></div><a class="back" href="#/settings" aria-label="Settings">${ICON.gear}</a></header>
       <div class="chips" role="tablist">
         ${[...days().map((d) => [d.dow, d.short]), [0, 'Sun']]
           .map(([dow, label]) => `<button class="chip ${dow === pickedDow ? 'on' : ''} ${dow === todayDow ? 'now' : ''}" data-dow="${dow}">${label}</button>`)

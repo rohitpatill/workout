@@ -18,6 +18,15 @@
         "dev:local"
       ],
       "port": 5181
+    },
+    {
+      "name": "gym-built",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "preview:local"
+      ],
+      "port": 5182
     }
   ]
 }

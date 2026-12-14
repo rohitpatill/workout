@@ -43,7 +43,7 @@ const SCREENS = {
 
 export function noticeView(root) {
   root.innerHTML = `
-    <header class="top with-back"><a class="back" href="#/progress" aria-label="Back">${ICON.back}</a><div><div class="eyebrow">Important</div><h1>About this plan</h1></div></header>
+    <header class="top with-back"><a class="back" href="#/settings" aria-label="Back">${ICON.back}</a><div><div class="eyebrow">Important</div><h1>About this plan</h1></div></header>
     <div class="card notice">${noticeHtml()}</div>`;
 }
 

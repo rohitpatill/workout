@@ -114,7 +114,7 @@ export function onboardingView(root, { editing = false, onDone } = {}) {
     root.innerHTML = `
       <div class="wizard">
         <div class="wizard-top">
-          ${i > 0 ? `<button class="back" data-a="back" aria-label="Previous step">${ICON.back}</button>` : editing ? `<a class="back" href="#/progress" aria-label="Cancel">${ICON.back}</a>` : '<span class="back ghosted"></span>'}
+          ${i > 0 ? `<button class="back" data-a="back" aria-label="Previous step">${ICON.back}</button>` : editing ? `<a class="back" href="#/settings" aria-label="Cancel">${ICON.back}</a>` : '<span class="back ghosted"></span>'}
           <div class="bar"><i style="width:${((i + 1) / (last + 1)) * 100}%"></i></div>
           <span class="small muted">${i + 1}/${last + 1}</span>
         </div>

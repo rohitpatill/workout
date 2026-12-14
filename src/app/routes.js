@@ -7,6 +7,7 @@ import { dietView } from '../features/diet/diet.view.js';
 import { analyticsView } from '../features/analytics/analytics.view.js';
 import { recapView } from '../features/analytics/recap.view.js';
 import { progressView } from '../features/progress/progress.view.js';
+import { settingsView } from '../features/settings/settings.view.js';
 import { adminView } from '../features/admin/admin.view.js';
 import { noticeView } from '../features/auth/gate.view.js';
 import { onboardingView } from '../features/onboarding/onboarding.view.js';
@@ -35,7 +36,7 @@ const profileView = (root) =>
     editing: true,
     onDone: async (answers) => {
       await afterProfileEdit(user().id, answers);
-      location.hash = '#/progress';
+      location.hash = '#/settings';
     },
   });
 
@@ -52,6 +53,7 @@ export const ROUTES = [
   [/^\/progress$/, progressView, 'progress'],
   [/^\/stats$/, analyticsView, 'progress'],
   [/^\/recap(?:\/(\d{4}-\d{2}-\d{2}))?$/, recapView, 'progress'],
+  [/^\/settings$/, settingsView, 'progress'],
   [/^\/admin$/, adminView, 'progress'],
   [/^\/notice$/, noticeView, 'progress'],
   [/^\/profile$/, profileView, 'progress'],

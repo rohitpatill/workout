@@ -91,7 +91,7 @@ const FOCUS_SPLITS = {
 const EXERCISES_PER_SESSION = { 30: 4, 45: 5, 60: 7, 90: 8 };
 
 // When nothing fits a role, try these roles instead (closest first).
-const FALLBACK = {
+export const FALLBACK = {
   push_incline: ['push'],
   fly: ['push'],
   press_overhead: ['delt_side', 'push'],
@@ -135,7 +135,7 @@ const SEATED_CARDIO = ['stationary-bike'];
 // Loaded hip hinges: with a back history the weight is never raised inside a session.
 const HINGE_LIFTS = ['rdl', 'db-romanian-deadlift', 'barbell-deadlift'];
 const TWO_SIDED_STRETCHES = ['child-pose', 'chest-opener', 'cobra-stretch'];
-const AREA_NAME = { lower_back: 'lower back', neck: 'neck', shoulder: 'shoulder', elbow: 'elbow', wrist: 'wrist', hip: 'hip', knee: 'knee', ankle: 'ankle' };
+export const AREA_NAME = { lower_back: 'lower back', neck: 'neck', shoulder: 'shoulder', elbow: 'elbow', wrist: 'wrist', hip: 'hip', knee: 'knee', ankle: 'ankle' };
 
 // ---------- who the plan is for ----------
 
@@ -188,7 +188,7 @@ function injuryOn(exId, injuries, statuses) {
   return injuries.some((i) => statuses.includes(i.status) && stress.includes(i.area));
 }
 
-function usable(exId, a) {
+export function usable(exId, a) {
   const t = traitsOf(exId);
   if (!t || !EXERCISES[exId]) return false;
   const who = limits(a);

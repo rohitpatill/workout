@@ -1,8 +1,12 @@
 import { videoUrl } from './exercises.js';
 import { backNoteTitle, exerciseInfo } from './exercise-info.js';
 import { warmup, dayById } from '../workout/plan.js';
-import { dateKey, dayLog, peekDay, lastSets, save, trainedDates } from '../../shared/store.js';
+import { itemsOn, setSwap, swapChoices, swapsOn } from '../workout/swap.data.js';
+import { allDays, dateKey, dayLog, peekDay, lastSets, save, trainedDates } from '../../shared/store.js';
 import { startRest } from '../../shared/timer.js';
+import { toast } from '../../shared/toast.js';
+import { keepAwake } from '../../shared/awake.js';
+import { sessionRecap } from '../analytics/insights.js';
 import { coach, repRange } from '../workout/coach.js';
 import { ICON, esc, fmtShort } from '../../shared/ui.js';
 
@@ -20,12 +24,22 @@ export function exerciseView(root, [id], query) {
     location.hash = '#/plan';
     return;
   }
-  const items = query.d === 'warmup' ? warmup() : (dayById(query.d)?.items ?? []);
+  const date = dateKey();
+  const day = query.d === 'warmup' ? null : dayById(query.d);
+  const items = query.d === 'warmup' ? warmup() : itemsOn(day, date);
   const idx = items.findIndex((i) => i.ex === id);
+  // An exercise that was swapped out today leads to the one taking its place.
+  if (idx < 0 && day && swapsOn(date)[id]) {
+    location.replace(`#/ex/${swapsOn(date)[id]}?d=${query.d}`);
+    return;
+  }
   const item = items[idx] ?? { sets: 3, reps: '10', rest: 60 };
   const prev = items[idx - 1];
   const next = items[idx + 1];
-  const date = dateKey();
+  // Swapping is offered for the exercises of a plan day, by the id the plan lists.
+  const planned = item.from ?? id;
+  const choices = day && idx >= 0 ? swapChoices(planned, day, date).filter((c) => c.id !== id) : [];
+  const canSwap = choices.length > 0 || !!item.from;
   const unit = ex.unit ?? 'kg';
   const fields = FIELDS[unit];
   const last = lastSets(id, date);
@@ -47,7 +61,8 @@ export function exerciseView(root, [id], query) {
       </div>
       <div class="vhint">Swipe sideways to rotate</div>
     </div>
-    <div class="target"><b>${item.sets} × ${esc(item.reps)}</b>${item.rest ? `<span>Rest ${item.rest} s</span>` : ''}<span>${esc(ex.equip)}</span></div>
+    <div class="target"><b>${item.sets} × ${esc(item.reps)}</b>${item.rest ? `<span>Rest ${item.rest} s</span>` : ''}<span>${esc(ex.equip)}</span>${canSwap ? '<button class="swap" data-a="swap">Swap exercise</button>' : ''}</div>
+    ${item.from ? `<p class="small muted swapped">In place of ${esc(exerciseInfo(item.from).name)} for today.</p>` : ''}
     <section class="card" id="logger"></section>
     <section class="card"><h3>How to do it</h3><ol class="steps">${ex.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></section>
     <section class="card"><h3>Avoid</h3><ul class="avoid">${ex.avoid.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></section>
@@ -56,7 +71,27 @@ export function exerciseView(root, [id], query) {
     <div class="row gap nav2">
       ${prev ? `<a class="btn ghost" href="#/ex/${prev.ex}?d=${query.d}">${ICON.back} Previous</a>` : '<span></span>'}
       ${next ? `<a class="btn" href="#/ex/${next.ex}?d=${query.d}">Next: ${esc(exerciseInfo(next.ex).name)} ${ICON.chev}</a>` : `<a class="btn" data-a="finish" href="${query.d && query.d !== 'warmup' ? '#/day/' + query.d : '#/plan'}">Finish</a>`}
-    </div>`;
+    </div>
+    ${
+      canSwap
+        ? `<div class="sheet" hidden>
+            <div class="sheet-body" role="dialog" aria-label="Swap exercise">
+              <div class="row"><h3>Swap for today</h3><button class="back" data-a="swap-close" aria-label="Close">${ICON.close}</button></div>
+              <p class="small muted">Machine taken, or it does not feel right? Pick another exercise for the same muscles. Your plan stays as it is; this changes today only.</p>
+              <div class="list">
+                ${item.from ? `<button class="ex-row pick" data-swap="${esc(item.from)}"><span class="grow"><b>${esc(exerciseInfo(item.from).name)}</b><span class="muted small">Back to the exercise in your plan</span></span>${ICON.reset}</button>` : ''}
+                ${choices
+                  .map((c) => {
+                    const o = exerciseInfo(c.id);
+                    return `<button class="ex-row pick" data-swap="${esc(c.id)}"><span class="grow"><b>${esc(o.name)}</b><span class="muted small">${esc(o.muscles)} · ${esc(o.equip)}</span>${c.caution ? `<span class="small caution">${esc(c.caution)}</span>` : ''}</span>${ICON.chev}</button>`;
+                  })
+                  .join('')}
+              </div>
+            </div>
+          </div>`
+        : ''
+    }`;
+  keepAwake(true);
 
   const cueEl = root.querySelector('.cue');
   // The 3D engine is the largest part of the app, so it is downloaded only when an
@@ -107,6 +142,12 @@ export function exerciseView(root, [id], query) {
       }).join('')}
       <button class="btn ghost small" data-a="add">+ Add set</button>`;
   };
+  // The best set of this exercise today, if it beats every earlier day.
+  const bestToday = () => {
+    const e = sessionRecap(allDays(), date)?.exercises.find((x) => x.ex === id);
+    return e?.best ? e : null;
+  };
+  const sheet = root.querySelector('.sheet');
   const setAt = (i) => {
     const sets = (dayLog(date).sets[id] ??= []);
     while (sets.length <= i) sets.push({});
@@ -129,6 +170,13 @@ export function exerciseView(root, [id], query) {
     viewerEl.querySelector('.vhint').textContent = v ? 'Drag to rotate · pinch to zoom' : 'Swipe sideways to rotate';
   };
   root.onclick = (e) => {
+    const pick = e.target.closest('[data-swap]');
+    if (pick) {
+      setSwap(date, planned, pick.dataset.swap);
+      location.replace(`#/ex/${pick.dataset.swap}?d=${query.d}`);
+      return;
+    }
+    if (sheet && e.target === sheet) sheet.hidden = true;
     const btn = e.target.closest('[data-a]');
     if (!btn) return;
     const a = btn.dataset.a;
@@ -146,6 +194,8 @@ export function exerciseView(root, [id], query) {
       viewer.setView(VIEWS[viewIdx][0]);
       btn.textContent = VIEWS[viewIdx][1];
     } else if (a === 'full') setFull(!full);
+    else if (a === 'swap') sheet.hidden = false;
+    else if (a === 'swap-close') sheet.hidden = true;
     else if (a === 'finish') {
       // The last exercise of a workout leads to the recap once something has been logged.
       if (query.d && query.d !== 'warmup' && trainedDates().includes(date)) btn.href = '#/recap';
@@ -166,10 +216,15 @@ export function exerciseView(root, [id], query) {
         const v = parseFloat(text);
         if (!Number.isNaN(v)) s[input.dataset.k] = v;
       }
+      const before = bestToday()?.value ?? null;
       s.done = !s.done;
       save();
       paintLogger();
-      if (s.done) startRest(item.rest);
+      if (s.done) {
+        startRest(item.rest);
+        const best = bestToday();
+        if (best && best.value !== before) toast(`New best: ${best.value} ${best.measure === 'kg' ? 'kg' : unit} (was ${best.before})`);
+      }
     }
   };
   root.onchange = (e) => {
@@ -184,6 +239,7 @@ export function exerciseView(root, [id], query) {
 
   return () => {
     closed = true;
+    keepAwake(false);
     document.body.classList.remove('noscroll');
     viewer.dispose();
     root.onclick = root.onchange = null;

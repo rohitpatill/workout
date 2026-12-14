@@ -1,4 +1,43 @@
 // Rest timer shown above the tab bar. It survives navigation between screens.
+import { pref } from './prefs.js';
+
+// The end-of-rest beeps are booked with the audio clock when the rest starts, so they
+// still play on time when the page's own timers are slowed down in the background.
+let audio = null;
+let beeps = [];
+function cancelBeeps() {
+  for (const node of beeps) {
+    try {
+      node.stop();
+    } catch {
+      /* already finished */
+    }
+  }
+  beeps = [];
+}
+function bookBeeps(seconds) {
+  cancelBeeps();
+  if (!pref('sound')) return;
+  try {
+    audio ??= new (window.AudioContext ?? window.webkitAudioContext)();
+    audio.resume();
+    [0, 0.25, 0.5].forEach((offset, i) => {
+      const at = audio.currentTime + seconds + offset;
+      const osc = audio.createOscillator();
+      const gain = audio.createGain();
+      osc.frequency.value = i === 2 ? 1175 : 880;
+      gain.gain.setValueAtTime(0.0001, at);
+      gain.gain.exponentialRampToValueAtTime(0.25, at + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + (i === 2 ? 0.35 : 0.15));
+      osc.connect(gain).connect(audio.destination);
+      osc.start(at);
+      osc.stop(at + 0.4);
+      beeps.push(osc);
+    });
+  } catch {
+    /* no sound on this device */
+  }
+}
 let endsAt = 0;
 let total = 0;
 let tick = null;
@@ -24,6 +63,7 @@ function finish(buzz) {
   clearInterval(tick);
   tick = null;
   if (!buzz) {
+    cancelBeeps();
     el.hidden = true;
     return;
   }
@@ -44,6 +84,7 @@ export function startRest(seconds) {
   el.querySelector('.rest-label').textContent = 'Rest';
   clearInterval(tick);
   tick = setInterval(paint, 250);
+  bookBeeps(seconds);
   paint();
 }
 
@@ -52,6 +93,7 @@ el.addEventListener('click', (e) => {
   if (t === 'add' && tick) {
     endsAt += 15000;
     total += 15;
+    bookBeeps((endsAt - Date.now()) / 1000);
     paint();
   } else if (t === 'skip') finish(false);
 });

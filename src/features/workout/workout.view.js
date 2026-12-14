@@ -2,6 +2,7 @@ import { days, warmup, notes, dayById, hasPlan } from './plan.js';
 import { exerciseInfo } from '../exercise/exercise-info.js';
 import { dateKey, doneCount, lastSets } from '../../shared/store.js';
 import { loadLabel } from './coach.js';
+import { itemsOn } from './swap.data.js';
 import { ICON, esc } from '../../shared/ui.js';
 
 export function planView(root) {
@@ -42,7 +43,7 @@ const exRow = (item, dayId, date, n) => {
   return `
     <a class="ex-row" href="#/ex/${item.ex}?d=${dayId}">
       <span class="num ${done >= item.sets ? 'done' : ''}">${done >= item.sets ? ICON.check : n}</span>
-      <span class="grow"><b>${esc(ex.name)}</b><span class="muted small">${item.sets} × ${esc(item.reps)}${load ? ` · ${esc(load)}` : ''}${done && done < item.sets ? ` · ${done} done` : ''}</span></span>
+      <span class="grow"><b>${esc(ex.name)}</b><span class="muted small">${item.sets} × ${esc(item.reps)}${load ? ` · ${esc(load)}` : ''}${done && done < item.sets ? ` · ${done} done` : ''}${item.from ? ' · swapped today' : ''}</span></span>
       ${ICON.chev}
     </a>`;
 };
@@ -54,14 +55,15 @@ export function dayView(root, [id]) {
     return;
   }
   const date = dateKey();
+  const todays = itemsOn(day, date);
   root.innerHTML = `
     <header class="top with-back"><a class="back" href="#/plan" aria-label="Back to plan">${ICON.back}</a><div><div class="eyebrow">${day.short} · ${day.items.length} exercises</div><h1>${esc(day.name)}</h1></div></header>
     <p class="muted lead">${esc(day.focus)}. Tap an exercise to see how to do it and log your sets.</p>
     <h3>Warm-up · ${warmup().some((w) => w.part === 'cardio') ? '5–10 minutes' : '5 minutes'}</h3>
     <div class="card list">${warmup().map((w, i) => exRow(w, 'warmup', date, i + 1)).join('')}</div>
     ${SECTIONS.map(([part, title]) => {
-      const items = day.items.filter((it) => (it.part ?? 'main') === part);
+      const items = todays.filter((it) => (it.part ?? 'main') === part);
       return items.length ? `<h3>${title}</h3><div class="card list">${items.map((it, i) => exRow(it, day.id, date, i + 1)).join('')}</div>` : '';
     }).join('')}
-    ${day.items.some((it) => doneCount(date, it.ex)) ? '<a class="btn wide" href="#/recap">See today’s recap</a>' : ''}`;
+    ${todays.some((it) => doneCount(date, it.ex)) ? '<a class="btn wide" href="#/recap">See today’s recap</a>' : ''}`;
 }

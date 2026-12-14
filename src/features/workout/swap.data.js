@@ -1,0 +1,31 @@
+// The day's swaps, read from and written to the day's log. A swap lasts for that day only
+// and never changes the plan itself.
+import { dateKey, dayLog, peekDay, save } from '../../shared/store.js';
+import { fitnessProfile } from '../onboarding/onboarding.api.js';
+import { followingOriginalPlan } from './plans.api.js';
+import { alternatives, applySwaps } from './swap.js';
+
+export const swapsOn = (date = dateKey()) => peekDay(date)?.swaps ?? {};
+
+/** The day's items as they are being done on that date. */
+export const itemsOn = (day, date = dateKey()) => applySwaps(day?.items ?? [], swapsOn(date));
+
+/** Swaps `from` (an exercise in the plan) for `to` on that date; no `to` undoes the swap. */
+export function setSwap(date, from, to) {
+  const log = dayLog(date);
+  log.swaps ??= {};
+  if (to && to !== from) log.swaps[from] = to;
+  else delete log.swaps[from];
+  if (!Object.keys(log.swaps).length) delete log.swaps;
+  save();
+}
+
+/** What can stand in for an exercise of this day today. */
+export function swapChoices(exId, day, date = dateKey()) {
+  const answers = fitnessProfile();
+  const taken = [...(day?.items ?? []).map((i) => i.ex), ...Object.values(swapsOn(date))];
+  // The original plan was written around a lower-back history, so its choices say when
+  // they load the lower back.
+  const injuries = answers?.injuries ?? (followingOriginalPlan() ? [{ area: 'lower_back' }] : []);
+  return alternatives(exId, { answers, injuries, taken });
+}
