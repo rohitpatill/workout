@@ -14,8 +14,15 @@
 //      and switch the plan to moderate effort: more reps, lighter weights, longer rests.
 //   5. Experience and goal set the sets, reps and rest.
 //   6. Starting weights are the reference weights scaled to the person.
-//   7. Fat-loss plans, and plans for diabetes or high blood pressure, end two sessions
-//      with cardio; every session ends with stretches.
+//   7. Every session opens with a warm-up: a few minutes of easy cardio, then mobility
+//      moves. Hard cardio is never put before the weights, where it would tire the
+//      muscles about to be trained.
+//   8. Every plan except a pure muscle-building one, and any plan for diabetes or high
+//      blood pressure, ends some sessions with cardio. Every session ends with a
+//      cool-down of stretches for the muscles just trained.
+//
+// Items carry `part: 'cardio'` or `part: 'cool'` so the screen can show the session in
+// sections (warm-up, workout, cardio, cool-down).
 //
 // The health rules follow the usual public guidance (ACSM exercise guidelines, ACOG on
 // exercise in pregnancy, ADA on diabetes, AHA on blood pressure). They make the plan more
@@ -24,6 +31,10 @@ import { EXERCISES } from '../exercise/exercises.js';
 import { COMPOUND_ROLES, LOWER_BODY_ROLES, TAGS, exercisesWithRole, hasTag, stressOf, traitsOf } from '../exercise/exercise-meta.js';
 import { LOADS } from '../workout/loads.js';
 import { focusOf } from '../plans/plan-draft.js';
+
+// Raised whenever the rules change what a plan contains, so plans built by older rules
+// can be rebuilt (see generate.js).
+export const GENERATOR_VERSION = 2;
 
 const SHORT = { 0: 'Sun', 1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat' };
 
@@ -119,6 +130,8 @@ const COOLDOWN = {
   pull: ['child-pose', 'cross-body-shoulder-stretch', 'chest-opener'],
   legs: ['hip-flexor-stretch', 'figure-four-stretch', 'lying-hamstring-stretch'],
 };
+// Cardio done sitting down: first choice when standing for it is a fall or joint risk.
+const SEATED_CARDIO = ['stationary-bike'];
 // Loaded hip hinges: with a back history the weight is never raised inside a session.
 const HINGE_LIFTS = ['rdl', 'db-romanian-deadlift', 'barbell-deadlift'];
 const TWO_SIDED_STRETCHES = ['child-pose', 'chest-opener', 'cobra-stretch'];
@@ -339,8 +352,11 @@ const HEALTH_NOTE = {
   other: 'You reported a condition a doctor is treating. Get their approval before following this plan.',
 };
 
-function notes(a) {
-  const out = ['Weeks 1–2: finish every set with about 3 reps still in you.', 'When you reach the top of the rep range on every set, add the smallest weight jump next time.', 'Stop any exercise that causes sharp pain, and have it checked before doing it again.'];
+function notes(a, days) {
+  const out = [
+    'Start every session with the warm-up: a few minutes of easy cardio, then the mobility moves. Easy means you can still talk in full sentences.',
+    'After the last exercise, walk slowly for 2–3 minutes, then do the cool-down stretches. Ease into each stretch and hold it still; it should never hurt.',
+    'Weeks 1–2: finish every set with about 3 reps still in you.', 'When you reach the top of the rep range on every set, add the smallest weight jump next time.', 'Stop any exercise that causes sharp pain, and have it checked before doing it again.'];
   for (const i of a.injuries) {
     const where = AREA_NAME[i.area];
     if (i.status === 'painful') out.push(`Exercises that load your ${where} were left out. See a doctor or physiotherapist before training it.`);
@@ -352,8 +368,26 @@ function notes(a) {
   if (who.bmi >= BMI_VERY_HIGH) out.push('Jumping and exercises that put your full bodyweight on your arms were left out to protect your joints. They can come back as you get lighter and stronger.');
   if (a.age >= 65) out.push('Hold on to something steady for any exercise where you feel unsure of your balance.');
   if (a.age < 18) out.push('Under 18: learn the movements with light weights and good form before adding load, and train with an adult or coach nearby.');
+  if (!days.some((d) => d.items.some((i) => i.part === 'cardio'))) out.push(who.careful ? 'On rest days a gentle walk helps recovery, if your doctor agrees.' : 'On rest days a 20–30 minute walk helps recovery and keeps your heart fit.');
   if (a.experience === 'new' && a.days_per_week >= 5) out.push('Five or six days a week is a lot when you are starting. If you feel run down or sore for days, drop a day.');
   return out;
+}
+
+// Easy cardio that opens the warm-up: a machine when there is one, otherwise marching or
+// shadow boxing. Nothing jumping or hard, and a sore joint is spared when possible.
+function warmupCardio(a) {
+  const who = limits(a);
+  const light = exercisesWithRole('cardio').filter((id) => usable(id, a) && !hasTag(id, 'intense') && !hasTag(id, 'impact'));
+  if (!light.length) return null;
+  const seatedFirst = who.bmi >= BMI_VERY_HIGH || a.age >= 65 || a.health_flags.includes('dizziness');
+  const rank = (id) =>
+    (injuryOn(id, a.injuries, ['mild', 'cleared']) ? 10 : 0) + (EXERCISES[id].unit === 'min' ? 0 : 4) + (seatedFirst && SEATED_CARDIO.includes(id) ? -1 : 0) + light.indexOf(id) * 0.1;
+  const ex = [...light].sort((x, y) => rank(x) - rank(y))[0];
+  const minutes = EXERCISES[ex].unit === 'min';
+  const short = a.session_minutes <= 30;
+  // A slower, longer start for anyone whose heart or joints need more time to get going.
+  const reps = !minutes || short ? '3 min' : who.careful || a.age >= 60 ? '5–8 min' : '5 min';
+  return { ex, sets: 1, reps, rest: 0, part: 'cardio' };
 }
 
 export function generateWorkout(a) {
@@ -390,38 +424,44 @@ export function generateWorkout(a) {
     return { id: `g${dow}`, dow, short: SHORT[dow], name: repeated ? `${title} ${'AB'[seen[key] - 1]}` : title, focus: focusOf(items), items, strength: items.length };
   });
 
-  // Fat loss, diabetes and high blood pressure all gain from regular cardio: finish up to
-  // two sessions with it. Steady machine work when there is a machine; otherwise rounds of
-  // a cardio move, low-impact ones first for anyone who needs the easier version.
+  // Cardio after the weights: for every goal except pure muscle building, and always for
+  // diabetes and high blood pressure, which both gain from it. Two sessions a week, three
+  // for fat loss on four or more days. Steady machine work when there is a machine;
+  // otherwise rounds of a cardio move, low-impact ones first for beginners and for anyone
+  // who needs the easier version.
   const who = limits(a);
-  const wantsCardio = a.goal === 'fat_loss' || a.health_flags.includes('diabetes') || a.health_flags.includes('blood_pressure');
+  const wantsCardio = a.goal !== 'muscle_gain' || a.health_flags.includes('diabetes') || a.health_flags.includes('blood_pressure');
+  const cardioSessions = a.goal === 'fat_loss' && days.length >= 4 ? 3 : 2;
   if (wantsCardio && a.session_minutes >= 45) {
     const cardio = exercisesWithRole('cardio').filter((id) => usable(id, a));
     const steady = cardio.filter((id) => EXERCISES[id].unit === 'min');
     const hard = cardio.filter((id) => EXERCISES[id].unit !== 'min' && hasTag(id, 'intense'));
     const easy = cardio.filter((id) => EXERCISES[id].unit !== 'min' && !hasTag(id, 'intense'));
-    const rounds = who.frail ? [...easy, ...hard] : [...hard, ...easy];
-    days.slice(0, 2).forEach((d, i) => {
-      if (steady.length) d.items.push({ ex: steady[i % steady.length], sets: 1, reps: a.session_minutes >= 60 ? '10–15 min' : '10 min', rest: 0 });
+    const rounds = who.frail || a.experience === 'new' ? [...easy, ...hard] : [...hard, ...easy];
+    days.slice(0, cardioSessions).forEach((d, i) => {
+      if (steady.length) d.items.push({ ex: steady[i % steady.length], sets: 1, reps: a.session_minutes >= 60 ? '10–15 min' : '10 min', rest: 0, part: 'cardio' });
       else if (rounds.length) {
         const ex = rounds[i % rounds.length];
-        d.items.push({ ex, sets: 3, reps: !hasTag(ex, 'intense') ? '60 sec' : a.experience === 'new' ? '20 sec' : '30 sec', rest: 30 });
+        d.items.push({ ex, sets: 3, reps: !hasTag(ex, 'intense') ? '60 sec' : a.experience === 'new' ? '20 sec' : '30 sec', rest: 30, part: 'cardio' });
       }
     });
   }
 
-  // Cool-down: one stretch after a short session, two otherwise, matched to the day.
+  // Cool-down: two stretches after a short session, three otherwise, matched to the day.
   split.forEach(([dow, key]) => {
     const day = days.find((d) => d.dow === dow);
     const kind = key.startsWith('full') ? 'full' : key;
-    const stretches = [...new Set([...COOLDOWN[kind], ...COOLDOWN_SPARE])].filter((id) => usable(id, a)).slice(0, a.session_minutes <= 30 ? 1 : 2);
-    for (const ex of stretches) day.items.push({ ex, sets: 1, reps: TWO_SIDED_STRETCHES.includes(ex) ? '30 sec' : '30 sec each side', rest: 0 });
+    const stretches = [...new Set([...COOLDOWN[kind], ...COOLDOWN_SPARE])].filter((id) => usable(id, a)).slice(0, a.session_minutes <= 30 ? 2 : 3);
+    for (const ex of stretches) day.items.push({ ex, sets: 1, reps: TWO_SIDED_STRETCHES.includes(ex) ? '30 sec' : '30 sec each side', rest: 0, part: 'cool' });
   });
 
-  const warmup = exercisesWithRole('mobility')
-    .concat(['bird-dog', 'dead-bug', 'glute-bridge'])
-    .filter((id) => usable(id, a))
-    .map((ex) => ({ ex, sets: 1, reps: EACH_SIDE.includes(ex) ? '10 each side' : '10', rest: 0 }));
+  const opener = warmupCardio(a);
+  const warmup = (opener ? [opener] : []).concat(
+    exercisesWithRole('mobility')
+      .concat(['bird-dog', 'dead-bug', 'glute-bridge'])
+      .filter((id) => usable(id, a))
+      .map((ex) => ({ ex, sets: 1, reps: EACH_SIDE.includes(ex) ? '10 each side' : '10', rest: 0 })),
+  );
 
   const loads = {};
   for (const item of [...warmup, ...days.flatMap((d) => d.items)]) {
@@ -430,5 +470,5 @@ export function generateWorkout(a) {
   }
   // A day with no strength exercise at all is dropped rather than left as stretches only.
   const kept = days.filter((d) => d.strength > 0).map(({ strength: _strength, ...d }) => d);
-  return { version: 1, warmup, days: kept, notes: notes(a), loads };
+  return { version: GENERATOR_VERSION, warmup, days: kept, notes: notes(a, kept), loads };
 }

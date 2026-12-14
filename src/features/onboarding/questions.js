@@ -56,7 +56,7 @@ export const STEPS = [
     title: 'About you',
     intro: 'Used to estimate calories and starting weights.',
     fields: [
-      { key: 'sex', type: 'choice', label: 'Sex', options: [['male', 'Male'], ['female', 'Female'], ['unspecified', 'Prefer not to say']] },
+      { key: 'sex', type: 'choice', label: 'Sex', options: [['male', 'Male'], ['female', 'Female']] },
       { key: 'age', type: 'number', label: 'Age', unit: 'years', min: 16, max: 90, step: 1 },
       { key: 'height_cm', type: 'number', label: 'Height', unit: 'cm', min: 120, max: 230, step: 1 },
       { key: 'weight_kg', type: 'number', label: 'Weight', unit: 'kg', min: 30, max: 250, step: 0.1 },

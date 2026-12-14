@@ -44,7 +44,9 @@ export const CONDITIONING_ANIMS = {
         footB: foot(-1, sB),
         kneeA: [0.15, 0.2, 1],
         kneeB: [-0.15, 0.2, 1],
-        toe: [0, -0.75, 0.66],
+        // The foot of the leg that is coming forward hangs more toes-down.
+        toeA: norm(L([0, -0.75, 0.66], [0, -1, 0.1], sA)),
+        toeB: norm(L([0, -0.75, 0.66], [0, -1, 0.1], sB)),
         hand: [0.26, 0.03, -0.02],
         elbow: [0.6, 0.2, -1],
         ...ON_FLOOR,

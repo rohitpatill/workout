@@ -61,7 +61,7 @@ export const STRETCH_ANIMS = {
       headLean: L(90, 72, t),
       // The hands stay under the shoulders, which move back as the chest lifts.
       hand: L([0.26, 0.03, 0.4], [0.22, 0.03, 0.44], t),
-      elbow: L([1, 0.4, -0.4], [0.4, 0.3, -1], t),
+      elbow: L([0.5, 0.4, -1], [0.4, 0.3, -1], t),
       ...ON_FLOOR,
       foot: [0.1, 0.09, -0.89],
       knee: [0, -1, 0],
@@ -191,7 +191,7 @@ export const STRETCH_ANIMS = {
       const pelvis = [0, 0.07 + Math.sqrt(0.2025 - z * z), z];
       return {
         pelvis,
-        lean: 0,
+        lean: L(0, 6, t),
         footA: [0.1, 0.086, 0.72],
         kneeA: [0, 1, 0],
         footB: [-0.1, 0.07, -0.45],
@@ -213,7 +213,9 @@ export const STRETCH_ANIMS = {
       const pelvis = [0, 0.95, 0];
       const S = sh(pelvis, 0);
       const ank = L([0.1, 0.15, -0.3], [0.05, 0.95, -0.2], t);
-      const toeA = L([0, -0.5, -0.85], [0, 0.9, -0.4], t);
+      // The foot turns from toes-down on the floor to toes-up as the heel reaches the buttock.
+      const toeAng = rad(L(-30, 95, t));
+      const toeA = [0, Math.sin(toeAng), -Math.cos(toeAng)];
       const grab = add(ank, toeA, 0.08);
       const s = ease(0.2, 0.85, t);
       return {
@@ -282,8 +284,8 @@ export const STRETCH_ANIMS = {
       const bump = [0, 0, 0.12 * Math.sin(Math.PI * t)];
       return {
         foot: [0.11, 0.086, 0],
-        handA: add(L([0.27, 0.92, 0.03], [-0.31, 1.4, 0.2], t), bump),
-        elbowA: L([0.3, -0.2, -1], [0.3, 0.5, 0.5], t),
+        handA: add(L([0.27, 0.92, 0.03], [-0.22, 1.4, 0.32], t), bump),
+        elbowA: L([0.3, -0.2, -1], [0, -0.6, 0.6], t),
         curlA: 0.4,
         handB: add(L([-0.27, 0.92, 0.03], [-0.11, 1.31, 0.17], t), bump),
         elbowB: L([-0.3, -0.2, -1], [-0.4, -1, 0.2], t),

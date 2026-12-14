@@ -10,7 +10,7 @@ import { clearFitnessProfile, loadFitnessProfile, onboardingState } from '../fea
 import { onboardingView } from '../features/onboarding/onboarding.view.js';
 import { clearPlans, loadPlans, plansState, useBuiltInPlan } from '../features/workout/plans.api.js';
 import { hasPlan } from '../features/workout/plan.js';
-import { saveGeneratedPlan } from '../features/generator/generate.js';
+import { saveGeneratedPlan, upgradeGeneratedPlan } from '../features/generator/generate.js';
 import { fitnessProfile } from '../features/onboarding/onboarding.api.js';
 import { setDefaultFigure } from '../features/viewer3d/figure-setting.js';
 import { onDownloaded, startSync, stopSync } from '../shared/sync.js';
@@ -26,6 +26,7 @@ mountTimer(document.getElementById('dock'));
 let cleanup = null;
 // The user whose logs are being synced in the background, if any.
 let syncingFor = null;
+let upgradedFor = null;
 
 function route() {
   const [path, qs = ''] = (location.hash.slice(1) || '/').split('?');
@@ -75,6 +76,13 @@ function route() {
     return;
   }
   setDefaultFigure(fitnessProfile()?.sex);
+  // A plan built from the profile by older rules is rebuilt once, in the background.
+  if (user() && upgradedFor !== user().id) {
+    upgradedFor = user().id;
+    upgradeGeneratedPlan(upgradedFor, fitnessProfile())
+      .then((rebuilt) => rebuilt && route())
+      .catch((err) => console.error('Could not update the plan', err));
+  }
   // Logs sync in the background once the person is in; the screens never wait for it.
   if (user() && syncingFor !== user().id) {
     syncingFor = user().id;
@@ -100,6 +108,7 @@ async function start() {
   onAuthChange(() => {
     useAccount(user()?.id ?? null);
     clearPlans();
+    upgradedFor = null;
     if (!user()) clearFitnessProfile();
     if (user()?.id !== syncingFor) {
       syncingFor = null;

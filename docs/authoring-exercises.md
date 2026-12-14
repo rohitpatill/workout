@@ -13,6 +13,14 @@ node scripts/check-poses.mjs src/features/viewer3d/animations/<batch>.js
 
 The checker catches unreachable targets, body parts under the floor and crashing code. It cannot see whether the pose looks like the exercise, so think through each pose carefully.
 
+A second checker makes sure the pose is one a human body can get into:
+
+```bash
+node scripts/check-anatomy.mjs src/features/viewer3d/animations/<batch>.js
+```
+
+It measures every joint at nine points of the movement against end-of-range limits: how far the upper arm goes behind or across the body, which way the elbow and knee fold, wrist bend and forearm rotation (when `handFwd` / `handPalm` are set), hip, ankle and neck angles, and hands or knees passing through the torso, head or other leg. The torso of the figure does not bend or twist, so a movement that needs spine rotation (an open book, a bicycle crunch) has to stay inside what the shoulders and hips can do on their own. If a rule is wrong for one exercise, list its code in the animation: `anatomyOk: ['wrist-ext']`, with a comment saying why. `npm run check:poses` runs both checkers on every animation.
+
 ## The figure
 
 - Units are metres. **Y is up.** The floor is `y = 0`. The figure **faces +Z**. Side **A is +X, the figure's left**; side B is -X.

@@ -94,7 +94,7 @@ export const BODYWEIGHT_ANIMS = {
         kneeA: [0.05, 0.2, 1],
         footB: free,
         kneeB: [0, 0.2, 1],
-        toeB: norm(L([0, 0, 1], [0, -0.4, 1], t)),
+        toeB: norm(L([0, 0, 1], [0, -0.8, 1], Math.min(1, t * 2))),
         hand: [0.27, s[1] - 0.54, s[2] + 0.02],
         elbow: [0.2, -1, -0.3],
       };
@@ -147,14 +147,14 @@ export const BODYWEIGHT_ANIMS = {
     look: [0, 0.55, 0.25],
     dist: 1.2,
     pose: (t) => ({
-      pelvis: L([0, 0.315, 0.05], [0, 0.515, 0.14], t),
+      pelvis: L([0, 0.315, -0.05], [0, 0.515, 0.04], t),
       lean: L(-14, -25, t),
       headLean: -5,
       hand: [0.2, 0.46, -0.22],
       elbow: [0.15, 0.1, -1],
       ...ON_FLOOR,
       curl: 0.3,
-      foot: [0.11, 0.086, 0.86],
+      foot: [0.11, 0.086, 0.76],
       knee: [0, 1, 0.1],
       toe: [0, 0.4, 1],
     }),
@@ -182,7 +182,7 @@ export const BODYWEIGHT_ANIMS = {
         curl: 0.3,
         foot: [0.1, ay, pelvis[2] - 0.895],
         knee: [0, 1, 0],
-        toe: [0, -0.3, -1],
+        toe: [0, -0.6, -1],
       };
     },
     props: () => [],
@@ -208,7 +208,7 @@ export const BODYWEIGHT_ANIMS = {
         curl: 0.2,
         foot: [0.1, ay, pelvis[2] - Math.sqrt(0.895 * 0.895 - (ay - 0.12) * (ay - 0.12))],
         knee: [0, 1, 0],
-        toe: [0, -0.3, -1],
+        toe: [0, -0.6, -1],
       };
     },
     props: () => [],

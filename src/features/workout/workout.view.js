@@ -27,6 +27,14 @@ export function planView(root) {
     ${notes().length ? `<div class="card note"><b>Rules</b><ul>${notes().map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div>` : ''}`;
 }
 
+// A session in the order it is done. Items without a part are the workout itself, which
+// is all a hand-made plan has.
+const SECTIONS = [
+  ['main', 'Workout'],
+  ['cardio', 'Cardio'],
+  ['cool', 'Cool-down · 5 minutes'],
+];
+
 const exRow = (item, dayId, date, n) => {
   const ex = exerciseInfo(item.ex);
   const done = Math.min(item.sets, doneCount(date, item.ex));
@@ -49,8 +57,10 @@ export function dayView(root, [id]) {
   root.innerHTML = `
     <header class="top with-back"><a class="back" href="#/plan" aria-label="Back to plan">${ICON.back}</a><div><div class="eyebrow">${day.short} · ${day.items.length} exercises</div><h1>${esc(day.name)}</h1></div></header>
     <p class="muted lead">${esc(day.focus)}. Tap an exercise to see how to do it and log your sets.</p>
-    <h3>Warm-up · 5 minutes</h3>
+    <h3>Warm-up · ${warmup().some((w) => w.part === 'cardio') ? '5–10 minutes' : '5 minutes'}</h3>
     <div class="card list">${warmup().map((w, i) => exRow(w, 'warmup', date, i + 1)).join('')}</div>
-    <h3>Workout</h3>
-    <div class="card list">${day.items.map((it, i) => exRow(it, day.id, date, i + 1)).join('')}</div>`;
+    ${SECTIONS.map(([part, title]) => {
+      const items = day.items.filter((it) => (it.part ?? 'main') === part);
+      return items.length ? `<h3>${title}</h3><div class="card list">${items.map((it, i) => exRow(it, day.id, date, i + 1)).join('')}</div>` : '';
+    }).join('')}`;
 }

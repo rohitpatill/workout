@@ -61,7 +61,7 @@ const RENDER = { choice, number, flags, injuries };
 function problem(step, a) {
   for (const f of step.fields) {
     const v = a[f.key];
-    if (f.type === 'choice' && (v === undefined || v === null)) return `Choose an option for "${f.label ?? step.title}".`;
+    if (f.type === 'choice' && !f.options.some((o) => o[0] === v)) return `Choose an option for "${f.label ?? step.title}".`;
     if (f.type === 'number') {
       if (v === undefined || v === null || v === '') {
         if (!f.optional) return `Enter your ${f.label.toLowerCase()}.`;

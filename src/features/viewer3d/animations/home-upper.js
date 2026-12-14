@@ -13,7 +13,7 @@ const fk = (S, u, f) => {
 };
 
 // A straight leg to the floor behind a face-down body.
-const legBehind = (pelvis) => ({ foot: [0.1, 0.1, pelvis[2] - 0.88], knee: [0, 1, 0], toe: [0, -0.3, -1] });
+const legBehind = (pelvis) => ({ foot: [0.1, 0.1, pelvis[2] - 0.88], knee: [0, -1, 0], toe: [0, -0.5, -1] });
 
 // Lying on the back on the floor with the knees bent.
 const SUPINE = { pelvis: [0, 0.12, 0], lean: -90, headLean: -90, foot: [0.15, 0.086, 0.55], knee: [0.1, 1, 0] };
@@ -105,7 +105,7 @@ export const HOME_UPPER_ANIMS = {
         gripR: 0.012,
         footA: [0.15, L(0.47, 0.62, t), L(0.86, 0.61, t)],
         kneeA: [0, 1, 0.2],
-        toeA: [0, -0.2, 1],
+        toeA: [0, 0, 1],
         footB: [-0.18, 0.086, 0.42],
         kneeB: [0, 1, 0.4],
       };
@@ -171,9 +171,9 @@ export const HOME_UPPER_ANIMS = {
         headLean: lean - 24,
         foot: [0.09, 0.086, 0],
         knee: [0, 0.1, 1],
-        toe: [0, 0, 1],
+        toe: [0, -0.25, 1],
         hand: [0.25, 1.3, zWall - 0.01],
-        elbow: [0.7, -0.4, -0.2],
+        elbow: [0.25, -1, -0.3],
         handFwd: [0, 1, 0],
         handPalm: [0, 0, 1],
         curl: 0.2,
@@ -204,8 +204,8 @@ export const HOME_UPPER_ANIMS = {
     pose: (t) => {
       const pelvis = [0, 0.95, 0];
       const S = sh(pelvis, 0);
-      const au = rad(L(0, 70, t));
-      const af = rad(L(90, 70, t));
+      const au = rad(L(0, 60, t));
+      const af = rad(L(90, 78, t));
       const arm = fk(S, [Math.cos(au), Math.sin(au), -0.03], [Math.cos(af), Math.sin(af), 0]);
       return {
         pelvis,
@@ -271,7 +271,7 @@ export const HOME_UPPER_ANIMS = {
     look: [0.45, 0.3, -0.05],
     dist: 1.0,
     pose: (t) => {
-      const th = rad(L(-19, 203, t));
+      const th = rad(L(-19, 125, t));
       const r = 0.52;
       const SB = [-0.2, 1.43, 0];
       return {
@@ -285,9 +285,9 @@ export const HOME_UPPER_ANIMS = {
         kneeA: [0, 0, 1],
         kneeB: [0, 0, 1],
         handA: [0.03, 1.43, 0.5],
-        elbowA: [0, 1, 0],
+        elbowA: [0, -1, 0],
         handB: [SB[0] - r * Math.sin(th), SB[1], SB[2] + r * Math.cos(th)],
-        elbowB: [0, 1, 0],
+        elbowB: [0, -1, 0],
         curl: 0.3,
       };
     },

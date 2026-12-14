@@ -1,7 +1,7 @@
 // Turns onboarding answers into a saved plan. Each user has at most one generated plan; it
 // is rebuilt in place when they ask for it. Original and custom plans are never touched.
 import { activatePlan, createPlan, savedPlans, updatePlan } from '../workout/plans.api.js';
-import { generateWorkout } from './workout-generator.js';
+import { GENERATOR_VERSION, generateWorkout } from './workout-generator.js';
 
 export const GENERATED_NAME = 'Plan from my profile';
 export const SWITCH_WARNING = 'Your workouts will follow this plan from today. Everything you have logged so far is kept.';
@@ -15,6 +15,18 @@ export async function saveGeneratedPlan(userId, answers, { activate = false } = 
   await updatePlan(userId, existing.id, { name: existing.name, data });
   if (activate && !existing.is_active) await activatePlan(userId, existing.id);
   return existing.id;
+}
+
+/**
+ * Brings a plan built by older rules up to the current ones (for example to add the
+ * warm-up cardio and cool-down sections). Only the generated plan is rebuilt; it cannot be
+ * edited by hand, so nothing the person made is lost. Returns true if it was rebuilt.
+ */
+export async function upgradeGeneratedPlan(userId, answers) {
+  const existing = generatedPlan();
+  if (!existing || !answers || existing.version >= GENERATOR_VERSION) return false;
+  await saveGeneratedPlan(userId, answers);
+  return true;
 }
 
 /**

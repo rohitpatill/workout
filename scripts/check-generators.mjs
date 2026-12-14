@@ -108,6 +108,18 @@ for (const equipment of ['gym', 'dumbbells', 'none'])
                   if (gentle) check(i.sets <= 3 && !(w.loads[i.ex]?.kg && /^8–10/.test(i.reps)), `heavy set in a careful plan: ${i.ex} ${i.sets}x${i.reps}`, a);
                   if (careful && i.rest) check(i.rest >= 75 || ['cardio'].includes(t.role), `short rest in a careful plan: ${i.ex} ${i.rest}`, a);
                 }
+                // Warm-up, cardio and cool-down: easy cardio opens the warm-up, nothing hard
+                // comes before the weights, and each session ends cardio first, stretches last.
+                check(w.version === 2, 'plan version', a);
+                for (const i of w.warmup) check(!hasTag(i.ex, 'intense') && !hasTag(i.ex, 'impact'), `hard move in the warm-up: ${i.ex}`, a);
+                check(w.warmup.filter((i) => i.part === 'cardio').length <= 1 && w.warmup.every((i, k) => !i.part || k === 0), 'warm-up cardio is not the single first item', a);
+                if (!painful.length) check(w.warmup[0]?.part === 'cardio' && traitsOf(w.warmup[0].ex).role === 'cardio', 'no cardio at the start of the warm-up', a);
+                for (const d of w.days) {
+                  const order = d.items.map((i) => ({ undefined: 0, cardio: 1, cool: 2 })[i.part]);
+                  check(order.every((x, k) => x !== undefined && (k === 0 || x >= order[k - 1])), `session out of order: ${d.items.map((i) => i.part ?? 'main').join(',')}`, a);
+                  check(d.items.every((i) => (i.part === 'cool') === (traitsOf(i.ex).role === 'stretch') && (i.part !== 'cardio' || traitsOf(i.ex).role === 'cardio')), 'part does not match the exercise', a);
+                  if (!painful.length) check(d.items.some((i) => i.part === 'cool'), 'no cool-down', a);
+                }
                 for (const f of health_flags) check(w.notes.some((x) => x.includes(NOTE_WORD[f])), `no note for ${f}`, a);
                 for (const i of injuries) if (i.status !== 'cleared') check(w.notes.some((x) => x.includes(i.area.replace('_', ' '))), `no note for ${i.status} ${i.area}`, a);
                 for (const d of w.days) check(new Set(d.items.map((i) => i.ex)).size === d.items.length, 'duplicate exercise in a day', a);

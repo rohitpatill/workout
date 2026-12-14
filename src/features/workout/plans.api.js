@@ -4,7 +4,8 @@ import { cloud, cloudEnabled, callFunction } from '../../shared/cloud.js';
 import { DEFAULT_PLAN } from './default-plan.js';
 import { setCurrentPlan } from './plan.js';
 
-// undefined = not loaded yet; otherwise the list of the user's plans (without their data)
+// undefined = not loaded yet; otherwise the list of the user's plans (without their data,
+// apart from the version number of the rules that built it)
 let list;
 let unavailable = false;
 
@@ -47,7 +48,7 @@ export async function loadPlans(userId) {
     return;
   }
   const active = data.find((p) => p.is_active) ?? null;
-  list = data.map(({ data: _data, ...info }) => info);
+  list = data.map(({ data: plan, ...info }) => ({ ...info, version: plan?.version ?? 1 }));
   writeCache(userId, active);
   setCurrentPlan(active?.data ?? null);
 }

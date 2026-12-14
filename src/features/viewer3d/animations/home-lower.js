@@ -127,7 +127,7 @@ export const HOME_LOWER_ANIMS = {
         toeA: [0, 0, 1],
         footB: [-0.1, 0.2, -0.2],
         kneeB: [0, 0, 1],
-        toeB: [0, 0, 1],
+        toeB: [0, -0.25, 1],
         // The lower arm reaches overhead under the head; the top hand rests on the floor in front of the chest.
         handB: [-0.08, 1.88, 0.02],
         elbowB: [0.2, 0, 1],
