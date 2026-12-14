@@ -19,7 +19,7 @@ export function cleanCard(raw) {
     if (level) muscles[id] = level;
   }
   return {
-    name: text(raw.n, 24),
+    name: text(raw.n, 30),
     date,
     sets,
     exercises: count(raw.x, 99),

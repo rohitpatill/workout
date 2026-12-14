@@ -70,7 +70,7 @@ check(JSON.stringify(card.bests) === JSON.stringify([['Incline press', '85 kg'],
 check(card.muscles.chest === 9 && card.muscles.arms === 5 && !('legs' in card.muscles), 'card muscles changed in the link');
 check(decodeCard('not a code') === null && decodeCard('') === null && decodeCard('e30') === null, 'a damaged code was accepted');
 const hostile = cleanCard({ n: '<img src=x onerror=alert(1)>'.repeat(5), d: '2026-12-14', s: 5e9, x: -3, k: 'lots', b: [['<script>', { a: 1 }], ['ok', 'x'.repeat(99)], 3, ['d', 'e'], ['f', 'g']], m: { chest: 99, tail: 5, __proto__: 1 } });
-check(hostile.name.length === 24 && hostile.sets === 999 && hostile.exercises === 0 && hostile.volume === 0, 'out-of-range card values were kept');
+check(hostile.name.length === 30 && hostile.sets === 999 && hostile.exercises === 0 && hostile.volume === 0, 'out-of-range card values were kept');
 check(hostile.bests.length <= 3 && hostile.bests.every(([a, b]) => a.length <= 40 && b.length <= 16), 'oversized bests were kept');
 check(JSON.stringify(hostile.muscles) === '{"chest":9}', 'unknown muscle regions were kept');
 check(cleanCard({ d: 'yesterday', s: 3 }) === null && cleanCard({ d: '2026-12-14', s: 0 }) === null && cleanCard(null) === null, 'an empty card was accepted');

@@ -6,7 +6,7 @@ import { dateKey, exportData, importData } from '../../shared/store.js';
 import { pref, setPref } from '../../shared/prefs.js';
 import { install, installState, onInstallChange } from '../../shared/install.js';
 import { ICON, esc } from '../../shared/ui.js';
-import { authEnabled, currentProfile, isAdmin, signOut } from '../auth/auth.js';
+import { NAME_MAX, authEnabled, currentProfile, displayName, isAdmin, setDisplayName, signOut } from '../auth/auth.js';
 
 // One line describing where the person's logs are, for the Backup card.
 function syncLine() {
@@ -33,6 +33,7 @@ const toggle = (name, title, text) => `
 
 export function settingsView(root) {
   let message = '';
+  let nameMessage = '';
   const paint = () => {
     const [installTitle, installText, installButton] = INSTALL[installState()];
     const me = authEnabled ? currentProfile() : null;
@@ -42,8 +43,13 @@ export function settingsView(root) {
         me
           ? `<div class="card"><h3>Account</h3><div class="row account">
               ${me.avatar_url ? `<img src="${esc(me.avatar_url)}" alt="" width="44" height="44" referrerpolicy="no-referrer" />` : ''}
-              <span class="grow"><b>${esc(me.full_name || 'Signed in')}</b><span class="small muted">${esc(me.email ?? '')}</span></span>
+              <span class="grow"><b>${esc(displayName() || 'Signed in')}</b><span class="small muted">${esc(me.email ?? '')}</span></span>
               <button class="btn ghost" data-a="signout">Sign out</button></div>
+              <form id="nameform" class="nameform">
+                <label for="display-name">Your name in the app</label>
+                <div class="row gap"><input id="display-name" name="name" type="text" maxlength="${NAME_MAX}" autocomplete="nickname" value="${esc(me.display_name ?? '')}" placeholder="${esc(me.full_name ?? 'Your name')}" /><button class="btn" type="submit">Save</button></div>
+                <p class="small muted" id="name-msg" role="status">${esc(nameMessage || 'Shown on workout cards you share. Leave it empty to use the name from your Google account.')}</p>
+              </form>
               ${isAdmin() ? '<a class="btn ghost wide" href="#/admin">Manage people and access</a>' : ''}</div>`
           : ''
       }
@@ -98,6 +104,19 @@ export function settingsView(root) {
       URL.revokeObjectURL(url);
     }
   };
+  root.onsubmit = async (e) => {
+    e.preventDefault();
+    if (e.target.id !== 'nameform') return;
+    const button = e.target.querySelector('button');
+    button.disabled = true;
+    try {
+      await setDisplayName(new FormData(e.target).get('name'));
+      nameMessage = 'Saved.';
+    } catch (err) {
+      nameMessage = navigator.onLine ? `Could not save: ${err.message}` : 'No connection. Try again when you are back online.';
+    }
+    repaint();
+  };
   root.onchange = async (e) => {
     const file = e.target.matches('input[type=file]') && e.target.files[0];
     if (!file) return;
@@ -119,6 +138,6 @@ export function settingsView(root) {
   return () => {
     stopSync();
     stopInstall();
-    root.onclick = root.onchange = null;
+    root.onclick = root.onchange = root.onsubmit = null;
   };
 }

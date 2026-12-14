@@ -1696,3 +1696,27 @@ a.row.hist > span:last-child {
   flex: 1;
   min-width: 0;
 }
+
+.nameform {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.nameform label {
+  font-size: 13px;
+  color: var(--muted);
+}
+.nameform input {
+  flex: 1;
+  min-width: 0;
+}
+.account .grow {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.account .grow .small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

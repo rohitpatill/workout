@@ -72,3 +72,15 @@ async function profileCall(fn, args) {
 }
 export const acceptNotice = () => profileCall('accept_disclaimer', { p_version: NOTICE_VERSION });
 export const requestAccess = () => profileCall('request_access');
+
+// The name the person chose for themselves, or the one from their Google account.
+export const displayName = () => profile?.display_name || profile?.full_name || '';
+export const NAME_MAX = 30;
+/**
+ * Saves the person's own display name; an empty name goes back to the Google one. Access
+ * does not change, so the screens are not told to start over as they are after sign-in.
+ */
+export async function setDisplayName(name) {
+  profile = await callFunction('set_display_name', { p_name: name });
+  return profile;
+}

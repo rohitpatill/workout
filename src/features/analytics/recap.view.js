@@ -7,6 +7,10 @@ import { bodyMapHtml, mountBodyMap } from './bodymap.js';
 import { muscleLoad, sessionRecap } from './insights.js';
 import { shareRecap } from '../share/share.view.js';
 import { currentProfile } from '../auth/auth.js';
+
+// The name on a shared card: the one the person chose, in full, or else the first word of
+// their Google name.
+const cardName = () => currentProfile()?.display_name || (currentProfile()?.full_name ?? '').trim().split(/\s+/)[0] || '';
 import { toast } from '../../shared/toast.js';
 
 const num = (n) => Math.round(n).toLocaleString();
@@ -104,8 +108,7 @@ export function recapView(root, [date = dateKey()]) {
   root.onclick = async (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (a === 'share') {
-      const name = (currentProfile()?.full_name ?? '').trim().split(/\s+/)[0] ?? '';
-      const message = await shareRecap({ name, recap: r, load, nameOf, unitOf });
+      const message = await shareRecap({ name: cardName(), recap: r, load, nameOf, unitOf });
       if (message) toast(message, 5000);
     } else if (a === 'map-front') map.view('front');
     else if (a === 'map-back') map.view('back');
