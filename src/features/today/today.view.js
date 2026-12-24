@@ -6,11 +6,15 @@ import { dateKey, dayLog, peekDay, doneCount, body, addBody, save } from '../../
 import { fmtDate, bar, ICON, esc } from '../../shared/ui.js';
 
 let pickedDow = null;
+let pickedOn = null; // the date it was picked; a new day starts on its own workout
 
 export function todayView(root) {
   const date = dateKey();
   const todayDow = new Date().getDay();
-  if (pickedDow === null) pickedDow = todayDow;
+  if (pickedOn !== date) {
+    pickedDow = todayDow;
+    pickedOn = date;
+  }
 
   const paint = () => {
     const day = dayByDow(pickedDow);

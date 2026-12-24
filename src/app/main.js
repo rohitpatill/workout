@@ -3,7 +3,7 @@
 import { ICON } from '../shared/ui.js';
 import { mountTimer } from '../shared/timer.js';
 import { mountToast } from '../shared/toast.js';
-import { useAccount } from '../shared/store.js';
+import { dateKey, useAccount } from '../shared/store.js';
 import { GATE, gate, initAuth, onAuthChange, user } from '../features/auth/auth.js';
 import { loginView } from '../features/auth/login.view.js';
 import { gateView } from '../features/auth/gate.view.js';
@@ -32,12 +32,15 @@ let cleanup = null;
 // The user whose logs are being synced in the background, if any.
 let syncingFor = null;
 let upgradedFor = null;
+// The date the current screen was drawn for.
+let drawnOn = dateKey();
 
 function route() {
   const [path, qs = ''] = (location.hash.slice(1) || '/').split('?');
   const query = Object.fromEntries(new URLSearchParams(qs));
   cleanup?.();
   cleanup = null;
+  drawnOn = dateKey();
   // With accounts switched on, the app itself is reachable only once the user has signed
   // in, accepted the notice and been approved. The database enforces the same rule.
   const state = gate();
@@ -131,6 +134,12 @@ function refresh() {
   window.scrollTo(0, y);
 }
 
+// An app left open overnight still shows yesterday, and would save to it. Draw again as soon
+// as the date has changed: on coming back to the app, or within a minute while it is open.
+function checkDate() {
+  if (document.visibilityState === 'visible' && drawnOn !== dateKey() && !typing()) route();
+}
+
 // Start-up: restore the session (if accounts are on), point storage at that account's
 // data, then draw. Signing in or out later repeats the last two steps.
 async function start() {
@@ -153,6 +162,9 @@ async function start() {
   // When another device's changes arrive, show them, unless the person is typing.
   onDownloaded(refresh);
   window.addEventListener('hashchange', route);
+  document.addEventListener('visibilitychange', checkDate);
+  window.addEventListener('pageshow', checkDate);
+  setInterval(checkDate, 60000);
   route();
 }
 start();
