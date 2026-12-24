@@ -686,14 +686,20 @@ const GYM = {
     look: [0, 0.8, 0.1],
     pose: (t) => {
       const pelvis = [0, 0.9, -0.25];
+      // Arms hang under the shoulders with the palms facing each other, then open out to
+      // the sides with a soft elbow until they are level with the back, palms to the floor.
       const a = rad(L(5, 85, t));
+      const dir = [Math.sin(a), -Math.cos(a), 0];
       return {
         pelvis,
         lean: 70,
         headLean: 50,
         foot: [0.15, 0.086, -0.25],
-        hand: add(sh(pelvis, 70), [Math.sin(a), -Math.cos(a), 0], 0.54),
-        elbow: [0, 0.5, -1],
+        hand: add(sh(pelvis, 70), dir, 0.52),
+        elbow: [0, 1, -0.3],
+        handFwd: dir,
+        handPalm: [-Math.cos(a), -Math.sin(a), 0],
+        curl: 1,
       };
     },
     props: (pts) => P.dbs(pts),
