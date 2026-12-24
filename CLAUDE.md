@@ -31,6 +31,8 @@ three.js, Supabase). It is live and used by real people.
 
 - Before judging or changing a demo, look the exercise up on the web and copy what real
   references show, down to how the weight is held. Do not fix from memory.
+- People copy these demos, and a wrong grip has already hurt someone. Look at the hands close
+  up, on both figures, and keep `scripts/check-hands.mjs` at 0 problems.
 
 ## Plans
 
