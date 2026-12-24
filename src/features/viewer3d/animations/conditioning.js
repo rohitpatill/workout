@@ -204,6 +204,10 @@ export const CONDITIONING_ANIMS = {
       knee: [0.1, 1, 0],
       hand: L([0.42, 0.34, -0.3], [0.2, 0.66, -0.42], t),
       elbow: L([0.9, -0.8, 0.6], [0.8, 0, 0.1], t),
+      // Dumbbells in one line across the body, palms toward the feet, forearms upright.
+      handFwd: [0, 1, 0],
+      handPalm: [0, 0, 1],
+      curl: 1,
     }),
     props: (pts) => [...P.dbs(pts)],
   },
