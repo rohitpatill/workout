@@ -253,12 +253,17 @@ export const HOME_UPPER_ANIMS = {
     dist: 0.85,
     pose: (t) => {
       const r = 0.52;
-      const th = rad(L(6, 107, t));
+      // The arms open to the floor with the palms up and close until the dumbbells are
+      // side by side above the chest, palms facing each other.
+      const th = rad(L(6, 99, t));
       const S = SUPINE_SHOULDER;
       return {
         ...SUPINE,
         hand: [S[0] + r * Math.cos(th), S[1] + r * Math.sin(th), S[2] + L(0, 0.1, t)],
         elbow: [L(0.3, 1, t), L(-1, -0.1, t), 0],
+        handFwd: [Math.cos(th), Math.sin(th), 0],
+        handPalm: [-Math.sin(th), Math.cos(th), 0],
+        curl: 1,
       };
     },
     props: (pts) => [...P.dbs(pts)],
