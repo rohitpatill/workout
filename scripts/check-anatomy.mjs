@@ -82,10 +82,20 @@ function checkPose(pose, t, warn) {
     }
 
     // ----- wrist (only when the hand direction is set by the pose) -----
-    const handFwd = pick('handFwd');
+    let handFwd = pick('handFwd');
+    let handPalm = pick('handPalm') ?? [0, -1, 0];
+    if (pick('thumbTo')) {
+      // The hand is square to the handle and follows the forearm (see human.js).
+      const to = V(pick('thumbTo')).normalize();
+      const fwd = f.clone().addScaledVector(to, -f.dot(to)).normalize();
+      const b = ((pick('bend') ?? 0) * Math.PI) / 180;
+      const p = fwd.clone().cross(to).multiplyScalar(s);
+      handFwd = fwd.multiplyScalar(Math.cos(b)).addScaledVector(p, -Math.sin(b)).toArray();
+      handPalm = V(handFwd).cross(to).multiplyScalar(s).toArray();
+    }
     if (handFwd) {
       const hf = V(handFwd).normalize();
-      const palm = V(pick('handPalm') ?? [0, -1, 0]);
+      const palm = V(handPalm);
       palm.addScaledVector(hf, -palm.dot(hf)).normalize();
       const bend = angle(f, hf);
       if (bend > 20) {

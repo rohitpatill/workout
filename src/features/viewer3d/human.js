@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { torsoDir, frontDir } from './rig.js';
+import { closeChain, solidsNear } from './hand-fit.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const v3 = (a) => (a.isVector3 ? a.clone() : V(a[0], a[1], a[2]));
@@ -27,6 +28,15 @@ const FINGERS = ['index', 'middle', 'ring', 'pinky'];
 // Finger joint angles (radians) that wrap a thin bar and a thick one.
 const CURL_THIN = [0.8, 1.4, 1.05];
 const CURL_THICK = [0.55, 1.05, 0.75];
+// For closing the hand on a real object (see fitHands): how thick each finger segment is,
+// less the little that skin gives way, and how far each joint can bend.
+const FINGER_R = [0.0105, 0.0095, 0.0078];
+const FINGER_MAX = [1.6, 1.9, 1.4];
+const THUMB_R = [0.011, 0.0105, 0.009];
+const THUMB_MAX = [0.9, 0.7, 0.9];
+// hold: 'cup'. An open hand laid against something wide, fingers a little apart.
+const CUP_SPREAD = { index: 0.12, middle: 0.02, ring: -0.07, pinky: -0.15 };
+const CUP_START = [0.12, 0.16, 0.12];
 
 const DEFAULTS = {
   pelvis: [0, 0.95, 0],
@@ -38,6 +48,9 @@ const DEFAULTS = {
   knee: [0.12, 0, 1],
   toe: [0, 0, 1],
   grip: 0, // forearm rotation: 0 neutral (thumbs forward), 1 palms toward the biceps, -1 palms away
+  thumbTo: null, // direction along the handle that the thumb side points; the hand then lines up with the handle and follows the forearm
+  bend: 0, // with thumbTo: degrees the wrist is bent back
+  hold: null, // 'cup': the open hand is shaped around something wide, such as a dumbbell head
   curl: null, // finger curl 0..1; defaults to closed, or open when handFwd is given
 };
 
@@ -105,7 +118,7 @@ function readRest(scene, scale = 1) {
   return rest;
 }
 
-function prepare(gltf, normalMap, figure) {
+export function prepare(gltf, normalMap, figure) {
   const scene = gltf.scene;
   // Muscle regions are worked out on the model as authored, before any scaling.
   let rest = readRest(scene);
@@ -210,6 +223,7 @@ export function loadHuman(kind = 'male') {
     normalMap.colorSpace = THREE.NoColorSpace;
     normalMap.anisotropy = 4;
     const template = prepare(gltf, normalMap, figure);
+    template.kind = kind;
     if (import.meta.env.DEV) window.__human = template;
     return template;
   })();
@@ -235,9 +249,18 @@ export class Human {
           const name = `${f}_0${j}_${side}`;
           this.curlAxis[name] = Z.clone().applyQuaternion(template.rest[name].q.clone().invert());
         }
+    // The same for the thumb (it closes toward the palm about the line of the fingers) and
+    // for spreading the fingers.
+    this.thumbAxis = {};
+    this.spreadAxis = {};
+    for (const side of ['l', 'r']) {
+      for (const j of [1, 2, 3]) this.thumbAxis[`thumb_0${j}_${side}`] = X.clone().applyQuaternion(template.rest[`thumb_0${j}_${side}`].q.clone().invert());
+      for (const f of FINGERS) this.spreadAxis[`${f}_01_${side}`] = Y.clone().applyQuaternion(template.rest[`${f}_01_${side}`].q.clone().invert());
+    }
     this.thumbCache = new Map();
     this.W = {};
     this.pos = {};
+    this.grip = {};
     this.setHighlight([]);
   }
 
@@ -269,20 +292,22 @@ export class Human {
   // Local rotations for the three thumb joints so the thumb wraps under a handle of radius
   // gr. Worked out in the rest pose (fingers along +-X, palm down, handle along Z) by
   // aiming each joint at a point on a circle around the handle, then blended by curl.
-  _thumb(sfx, s, gr, curl) {
-    const key = `${sfx}|${gr}|${curl.toFixed(2)}`;
+  // reach < 1 keeps the thumb closer to the index finger, clear of a dumbbell's head.
+  _thumb(sfx, s, gr, curl, reach = 1) {
+    const key = `${sfx}|${gr}|${curl.toFixed(2)}|${reach}`;
     if (this.thumbCache.has(key)) return this.thumbCache.get(key);
     const { rest, dims } = this.t;
     const k0 = dims.hand;
     const names = [1, 2, 3, 4].map((j) => (j < 4 ? `thumb_0${j}_${sfx}` : `thumb_04_leaf_${sfx}`));
     const hand = rest[`hand_${sfx}`];
     const centre = V(s * GRIP_ALONG * k0, -(GRIP_DROP * k0 + gr), 0).add(hand.p);
-    const rho = gr + 0.014 * k0;
+    // A little further out on a thick bar, where straight thumb bones would cut the corner.
+    const rho = gr + 0.014 * k0 + Math.max(0, gr - 0.014) * 0.7;
     const around = (deg, z) => {
       const a = (deg * Math.PI) / 180;
       return V(centre.x - s * rho * Math.cos(a), centre.y - rho * Math.sin(a), hand.p.z + z);
     };
-    const aims = [around(-15, 0.05 * k0), around(65, 0.058 * k0), around(140, 0.064 * k0)];
+    const aims = [around(-15, 0.05 * k0 * reach), around(65, 0.058 * k0 * reach), around(140, 0.064 * k0 * reach)];
     const out = [];
     let R = new THREE.Quaternion();
     let p = rest[names[0]].p.clone();
@@ -316,7 +341,93 @@ export class Human {
     this.b[name].quaternion.copy(this.W[parent]).invert().multiply(this.W[name]);
   }
 
-  update(pose) {
+  // Local rotation of one finger joint bent by angle, with the finger spread sideways.
+  _finger(name, s, angle, spread = 0) {
+    const out = this.t.rest[name].lq.clone();
+    if (spread) out.multiply(new THREE.Quaternion().setFromAxisAngle(this.spreadAxis[name], -s * spread));
+    return out.multiply(new THREE.Quaternion().setFromAxisAngle(this.curlAxis[name], -s * angle));
+  }
+
+  _thumbJoint(name, angle) {
+    return this.t.rest[name].lq.clone().multiply(new THREE.Quaternion().setFromAxisAngle(this.thumbAxis[name], angle));
+  }
+
+  // World positions of a finger's joints and tip for the given local rotations.
+  _chain(f, sfx, locals) {
+    const { rest } = this.t;
+    const W = this.W[`hand_${sfx}`].clone();
+    const p = this.pos[`hand_${sfx}`].clone();
+    const out = [];
+    for (let j = 1; j <= 4; j++) {
+      const name = j < 4 ? `${f}_0${j}_${sfx}` : `${f}_04_leaf_${sfx}`;
+      p.add(rest[name].lp.clone().applyQuaternion(W));
+      out.push(p.clone());
+      if (j < 4) W.multiply(locals[j - 1]);
+    }
+    return out;
+  }
+
+  /**
+   * Finger angles that close the hands on the equipment, for the pose last passed to
+   * update(). Only hands that hold something get an entry: { l: { index: [..], ... }, r }.
+   * A finger that cannot reach the object is left out and keeps its usual curl.
+   */
+  fitHands(pose, specs) {
+    const k = this.t.dims.hand;
+    const out = {};
+    for (const [key, s, sfx] of [['A', 1, 'l'], ['B', -1, 'r']]) {
+      const pick = (name) => pose[name + key] ?? pose[name];
+      const cup = pick('hold') === 'cup';
+      const curl = pick('curl') ?? (pick('handFwd') ? 0.12 : 1);
+      if (!cup && curl <= 0.5) continue;
+      const held = specs.filter((x) => !x.soft);
+      // Something the equipment does not show, such as the other hand inside this one.
+      const gr = pick('gripR') ?? 0.014;
+      if (!cup && gr >= 0.03) {
+        const at = this.grip[key];
+        held.push({ t: 'cyl', a: at.p.clone().addScaledVector(at.axis, -0.05), b: at.p.clone().addScaledVector(at.axis, 0.05), r: gr });
+      }
+      const dist = solidsNear(held, this.grip[key].p);
+      if (!dist) continue;
+      const fit = {};
+      for (const f of FINGERS) {
+        const names = [1, 2, 3].map((j) => `${f}_0${j}_${sfx}`);
+        const angles = closeChain({
+          place: (a) => this._chain(f, sfx, a.map((x, j) => this._finger(names[j], s, x, j === 0 && cup ? CUP_SPREAD[f] : 0))),
+          dist,
+          radii: FINGER_R.map((r) => r * k),
+          max: FINGER_MAX,
+          start: cup ? CUP_START : [0, 0, 0],
+        });
+        if (angles) fit[f] = angles;
+      }
+      if (cup) {
+        const names = [1, 2, 3].map((j) => `thumb_0${j}_${sfx}`);
+        const place = (a) => this._chain('thumb', sfx, a.map((x, j) => this._thumbJoint(names[j], x)));
+        fit.thumb = closeChain({ place, dist, radii: THUMB_R.map((r) => r * k), max: THUMB_MAX, start: [-0.6, 0, 0] }) ?? [0.25, 0.1, 0.1];
+      }
+      else {
+        // Wrap the thumb as fully as it goes without sinking into the object.
+        let best = -Infinity;
+        for (const reach of [1, 0.85, 0.7, 0.55, 0.4])
+          for (const c of [1, 0.9, 0.8, 0.7, 0.6, 0.5]) {
+            const p = this._chain('thumb', sfx, this._thumb(sfx, s, gr, 0.3 + 0.6 * c, reach));
+            let deep = Infinity;
+            for (const j of [1, 2]) for (const u of [0.25, 0.5, 0.75, 1]) deep = Math.min(deep, dist(p[j].clone().lerp(p[j + 1], u)));
+            const score = Math.min(0, deep - 0.0075 * k) * 400 + c + reach;
+            if (score > best) {
+              best = score;
+              fit.close = [c, reach];
+            }
+          }
+      }
+      out[sfx] = fit;
+    }
+    return out;
+  }
+
+  /** Poses the figure. fit is the result of fitHands(), when the hands hold something. */
+  update(pose, fit = null) {
     const q = { ...DEFAULTS, ...pose };
     const { rest, dims } = this.t;
     const R0 = (n) => rest[n].p;
@@ -371,7 +482,10 @@ export class Human {
       // ----- arm -----
       const target = v3(pick('hand'));
       const pole = v3(pick('elbow'));
-      const handFwd = pick('handFwd') ? v3(pick('handFwd')).normalize() : null;
+      const thumbTo = pick('thumbTo') ? v3(pick('thumbTo')).normalize() : null;
+      const bend = ((pick('bend') ?? 0) * Math.PI) / 180;
+      let handFwd = pick('handFwd') && !thumbTo ? v3(pick('handFwd')).normalize() : null;
+      const cup = pick('hold') === 'cup';
       const curl = pick('curl') ?? (handFwd ? 0.12 : 1);
       const gr = pick('gripR') ?? 0.014;
       const grip = pick('grip') ?? 0;
@@ -391,6 +505,20 @@ export class Human {
         Rhand = frameRot(ph, Y.clone().negate(), handFwd, v3(pick('handPalm') ?? [0, -1, 0]));
         palmN = Y.clone().negate().applyQuaternion(Rhand);
       }
+      // Hand square to the handle: fingers as close to the forearm's line as that allows.
+      const alignTo = (dir) => {
+        const fwd = dir.clone().addScaledVector(thumbTo, -dir.dot(thumbTo));
+        if (fwd.lengthSq() < 1e-4) fwd.copy(handFwd ?? Y).addScaledVector(thumbTo, -(handFwd ?? Y).dot(thumbTo));
+        fwd.normalize();
+        const palm = fwd.clone().cross(thumbTo).multiplyScalar(s);
+        handFwd = fwd.multiplyScalar(Math.cos(bend)).addScaledVector(palm, -Math.sin(bend));
+        const ph = R0(N('middle_01')).clone().sub(R0(N('hand')));
+        ph.z = 0; // the hand's own line, so the handle lies exactly across the palm
+        const palmAt = handFwd.clone().cross(thumbTo).multiplyScalar(s);
+        Rhand = frameRot(ph, Y.clone().negate(), handFwd, palmAt);
+        palmN = Y.clone().negate().applyQuaternion(Rhand);
+      };
+      if (thumbTo) alignTo(target.clone().sub(pts.chest).normalize());
       let S;
       let arm;
       let E;
@@ -398,7 +526,7 @@ export class Human {
       let wrist;
       // The palm direction depends on the solved arm, and the wrist target depends on the
       // palm direction, so a few passes settle both (and the collarbone lift).
-      for (let pass = 0; pass < 4; pass++) {
+      for (let pass = 0; pass < (thumbTo ? 8 : 4); pass++) {
         this._fk(N('clavicle'), 'spine_03');
         this._setWorld(N('clavicle'), Rc);
         S = this._fk(N('upperarm'), N('clavicle'));
@@ -409,6 +537,7 @@ export class Human {
         E = arm.mid;
         f = arm.end.clone().sub(E).normalize();
         wrist = E.clone().addScaledVector(f, dims.fore);
+        if (thumbTo) alignTo(f);
         if (!handFwd) {
           // Forearm rotation toward a palms-up (grip 1) or palms-down (grip -1) hold.
           const palmNat = arm.hinge.clone().multiplyScalar(-s);
@@ -450,11 +579,15 @@ export class Human {
       for (const fn of FINGERS)
         for (const j of [1, 2, 3]) {
           const name = `${fn}_0${j}_${sfx}`;
-          const angle = curl * (CURL_THIN[j - 1] + (CURL_THICK[j - 1] - CURL_THIN[j - 1]) * thick);
-          this.b[name].quaternion.copy(rest[name].lq).multiply(new THREE.Quaternion().setFromAxisAngle(this.curlAxis[name], -s * angle));
+          const usual = cup ? CUP_START[j - 1] : curl * (CURL_THIN[j - 1] + (CURL_THICK[j - 1] - CURL_THIN[j - 1]) * thick);
+          const angle = fit?.[sfx]?.[fn]?.[j - 1] ?? usual;
+          this.b[name].quaternion.copy(this._finger(name, s, angle, j === 1 && cup ? CUP_SPREAD[fn] : 0));
         }
-      const thumb = this._thumb(sfx, s, gr, curl);
+      const closed = fit?.[sfx]?.thumb;
+      const thumb = closed ? closed.map((x, j) => this._thumbJoint(`thumb_0${j + 1}_${sfx}`, x)) : this._thumb(sfx, s, gr, fit?.[sfx]?.close ? 0.3 + 0.6 * fit[sfx].close[0] : curl, fit?.[sfx]?.close?.[1]);
       for (let j = 0; j < 3; j++) this.b[`thumb_0${j + 1}_${sfx}`].quaternion.copy(thumb[j]);
+      this.pos[N('hand')] = wrist.clone();
+      this.grip[key] = { p: gripPt.clone(), axis: Z.clone().applyQuaternion(Rhand) };
 
       pts['sh' + key] = S;
       pts['el' + key] = E;

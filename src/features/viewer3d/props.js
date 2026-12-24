@@ -39,7 +39,7 @@ export function db(p, axis = [1, 0, 0]) {
   p = A(p);
   const ax = norm(A(axis));
   return [
-    cyl(add(p, ax, -0.07), add(p, ax, 0.07), 0.0135, 'chrome'),
+    cyl(add(p, ax, -0.077), add(p, ax, 0.077), 0.0135, 'chrome'),
     cyl(add(p, ax, -0.073), add(p, ax, -0.061), 0.024, 'metal'),
     cyl(add(p, ax, 0.061), add(p, ax, 0.073), 0.024, 'metal'),
     hex(add(p, ax, -0.14), add(p, ax, -0.071), 0.058),
@@ -109,28 +109,45 @@ export function dHandle(p, axis, toward) {
   p = A(p);
   const ax = norm(A(axis));
   const dir = norm(sub(A(toward), p));
-  const ring = add(p, dir, 0.11);
-  const e1 = add(p, ax, 0.06);
-  const e2 = add(p, ax, -0.06);
+  const ring = add(p, dir, 0.17);
+  const e1 = add(p, ax, 0.077);
+  const e2 = add(p, ax, -0.077);
   return {
     ring,
-    specs: [cyl(e1, e2, 0.015, 'rubber'), cyl(e1, ring, 0.006, 'chrome'), cyl(e2, ring, 0.006, 'chrome'), sph(ring, 0.012, 'metal')],
+    specs: [cyl(e1, e2, 0.015, 'rubber'), ...[e1, e2].flatMap((e) => [cyl(e, add(e, dir, 0.055), 0.006, 'chrome'), cyl(add(e, dir, 0.055), ring, 0.006, 'chrome')]), sph(ring, 0.012, 'metal')],
   };
 }
 
 // Close-grip row handle: a grip in each hand joined to one ring on the cable side.
 export function vHandle(pts, toward) {
   const m = midpoint(pts.haA, pts.haB);
-  const ring = add(m, norm(sub(A(toward), m)), 0.12);
+  const dir = norm(sub(A(toward), m));
+  const ring = add(m, dir, 0.16);
   const out = [sph(ring, 0.014, 'metal')];
   for (const k of ['A', 'B']) {
     const p = A(pts['ha' + k]);
     const ax = norm(A(pts['ax' + k] ?? [0, 1, 0]));
-    const e1 = add(p, ax, 0.06);
-    const e2 = add(p, ax, -0.06);
-    out.push(cyl(e1, e2, 0.015, 'rubber'), cyl(e1, ring, 0.006, 'chrome'), cyl(e2, ring, 0.006, 'chrome'));
+    const e1 = add(p, ax, 0.077);
+    const e2 = add(p, ax, -0.077);
+    // The frame runs straight out past the knuckles before it narrows to the ring.
+    const o1 = add(e1, dir, 0.075);
+    const o2 = add(e2, dir, 0.075);
+    out.push(cyl(e1, e2, 0.015, 'rubber'), cyl(e1, o1, 0.006, 'chrome'), cyl(e2, o2, 0.006, 'chrome'), cyl(o1, ring, 0.006, 'chrome'), cyl(o2, ring, 0.006, 'chrome'));
   }
   return { ring, specs: out };
+}
+
+// A rope or towel running through a closed hand and on to a point. Returns the specs and
+// the loose end on the other side of the hand. The part leaving the hand is soft: fingers
+// close past it instead of stopping against it.
+export function strand(pts, k, to, r = 0.011, loose = 0.09) {
+  const p = A(pts['ha' + k]);
+  const ax = norm(A(pts['ax' + k] ?? [0, 1, 0]));
+  const d = sub(A(to), p);
+  const side = ax[0] * d[0] + ax[1] * d[1] + ax[2] * d[2] >= 0 ? 1 : -1;
+  const near = add(p, ax, side * 0.08);
+  const tail = add(p, ax, -side * loose);
+  return { tail, specs: [cyl(tail, near, r, 'rope'), { ...cyl(near, to, r, 'rope'), soft: true }, sph(near, r, 'rope')] };
 }
 
 // Rope attachment: two rope ends with rubber stoppers hanging from one ring.
@@ -139,9 +156,9 @@ export function rope(pts, toward) {
   const ring = add(m, norm(sub(A(toward), m)), 0.2);
   const out = [sph(ring, 0.016, 'metal')];
   for (const k of ['A', 'B']) {
-    const p = A(pts['ha' + k]);
-    const end = add(p, norm(sub(p, ring)), 0.075);
-    out.push(cyl(ring, end, 0.011, 'rope'), sph(end, 0.024, 'rubber'));
+    // The rope bends where the hand closes on it: straight through the fist, then to the ring.
+    const s = strand(pts, k, ring, 0.011);
+    out.push(...s.specs, sph(s.tail, 0.024, 'rubber'));
   }
   return { ring, specs: out };
 }

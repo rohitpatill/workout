@@ -42,6 +42,23 @@ function setupRenderer(renderer) {
   renderer.toneMappingExposure = 0.92;
 }
 
+// Finger angles at t, blended between the moments they were worked out for.
+const FIT_STEPS = 10;
+export function fitAt(fits, t) {
+  if (!fits) return null;
+  const x = Math.min(1, Math.max(0, t)) * FIT_STEPS;
+  const i = Math.min(FIT_STEPS - 1, Math.floor(x));
+  const out = {};
+  for (const side of ['l', 'r']) {
+    const a = fits[i][side];
+    const b = fits[i + 1][side] ?? a;
+    if (!a) continue;
+    out[side] = {};
+    for (const f of Object.keys(a)) out[side][f] = a[f].map((v, j) => v + ((b[f]?.[j] ?? v) - v) * (x - i));
+  }
+  return out;
+}
+
 function buildStage(renderer) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(BG);
@@ -98,23 +115,32 @@ function buildStage(renderer) {
     state.man?.setHeat(levels);
   };
   const setHighlight = (keys) => setHeat(Object.fromEntries(keys.map((k) => [k, 1])));
-  const apply = (anim, t) => {
+  const apply = (anim, t, fit = fitAt(anim.fits?.[state.man?.t?.kind], t)) => {
     if (!state.man) return;
     const pose = anim.pose(t);
     const r = pose.gRot ?? [0, 0, 0];
     const p = pose.gPos ?? [0, 0, 0];
     stage.rotation.set(rad(r[0]), rad(r[1]), rad(r[2]));
     stage.position.set(p[0], p[1], p[2]);
-    const pts = state.man.update(pose);
+    const pts = state.man.update(pose, fit);
     // Each animation remembers its cables' shortest lengths so weight stacks rise correctly.
     propCtx.mins = anim.cableMins ??= {};
-    props.update(anim.props ? anim.props(pts, t) : []);
+    const specs = anim.props ? anim.props(pts, t) : [];
+    props.update(specs);
+    state.last = { pose, specs };
     return pts;
   };
-  // Run through the whole movement once so those shortest lengths are known up front.
+  // Run through the whole movement once so those shortest lengths are known up front, and
+  // work out how the fingers close on what they hold. The result is kept per figure.
   const prime = (anim) => {
-    if (!state.man || anim.primed) return;
-    for (let i = 0; i <= 10; i++) apply(anim, i / 10);
+    const kind = state.man?.t?.kind;
+    if (!state.man || (anim.primed && (!kind || anim.fits?.[kind]))) return;
+    const fits = [];
+    for (let i = 0; i <= FIT_STEPS; i++) {
+      apply(anim, i / FIT_STEPS, null);
+      if (kind) fits.push(state.man.fitHands(state.last.pose, state.last.specs));
+    }
+    if (kind) (anim.fits ??= {})[kind] = fits;
     anim.primed = true;
   };
   const toWorld = (v) => {
