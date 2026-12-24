@@ -297,6 +297,7 @@ export const STRETCH_ANIMS = {
 
   // Standing; clasped hands behind the hips straighten and lift as the chest opens.
   chestOpener: {
+    handsOk: ['clash'], // the hands are clasped behind the back
     cam: SIDE,
     look: [0, 1.05, -0.1],
     pose: (t) => ({
@@ -306,7 +307,9 @@ export const STRETCH_ANIMS = {
       handA: L([0.05, 0.95, -0.17], [0.07, 1.07, -0.45], t),
       handB: L([-0.05, 0.95, -0.17], [-0.07, 1.07, -0.45], t),
       elbow: [0.6, -0.2, -1],
-      curl: 0.6,
+      handFwd: [-0.62, -0.75, -0.2],
+      handPalm: [-0.75, 0.62, 0],
+      curl: 0.7,
     }),
     props: () => [],
   },

@@ -56,6 +56,7 @@ function pulldown(width) {
       // A wider grip cannot reach as high: the arms are at an angle.
       hand: L([width, width > 0.45 ? 1.44 : 1.53, 0.04], [width - 0.03, 1.1, 0.13], t),
       elbow: [0.6, -1, -0.35],
+      ...OVERHAND,
     }),
     props: (pts) => {
       const lb = P.latBar(pts);
@@ -121,6 +122,12 @@ function leverPress({ py, pz, r, a0, a1, cam = QUARTER }) {
 // from that ring through the station to its weight stack.
 const station = (id, at, handle) => [...handle.specs, ...P.cableStation(id, at, handle.ring)];
 
+
+// Upright grips square to the cable of the seated row, whose pulley is at [0, 0.62, 1.3].
+function rowGrip(t) {
+  const d = norm(add([0, 0.62, 1.3], L([0, 0.86, 0.5], [0, 0.8, 0.14], t), -1));
+  return add([0, 1, 0], d, -d[1]);
+}
 
 // The gym exercises of the original plan. More animations live in ./animations/.
 const GYM = {
@@ -209,14 +216,17 @@ const GYM = {
     dist: 1.35,
     pose: (t) => {
       const a = rad(90 * t);
+      const hand = [0.065 + 0.655 * Math.cos(a), 1.4 - 0.2 * Math.sin(a), 0.07 + 0.45 * Math.sin(a)];
+      const d = norm(add([1.13, 1.95, -0.1], hand, -1)); // toward the pulley
       return {
         pelvis: [0, 0.94, 0],
         lean: 10,
         footA: [0.14, 0.086, 0.2],
         footB: [-0.14, 0.086, -0.25],
-        hand: [0.05 + 0.67 * Math.cos(a), 1.4 - 0.2 * Math.sin(a), 0.07 + 0.45 * Math.sin(a)],
+        hand,
         elbow: [0.3, 0.2, -1],
-        grip: 1,
+        // Thumbs up, the handle square to the cable that pulls on it.
+        thumbTo: add([0, 1, 0], d, -d[1]),
         gripR: 0.015,
       };
     },
@@ -318,6 +328,7 @@ const GYM = {
       toe: [0, 0.944, 0.33],
       hand: L([0.07, 0.86, 0.5], [0.1, 0.8, 0.14], t),
       elbow: [0.3, -0.2, -1],
+      thumbTo: rowGrip(t), // thumbs up, the grips square to the cable
       gripR: 0.015,
     }),
     props: (pts) => {
@@ -389,7 +400,7 @@ const GYM = {
   ezCurl: {
     cam: QUARTER,
     look: [0, 0.95, 0],
-    pose: (t) => ({ ...curl(t, { upper: [0.02, -1, 0.03] }), grip: 0.85 }),
+    pose: (t) => ({ ...curl(t, { upper: [0.02, -1, 0.03] }), ...UNDERHAND }),
     props: (pts) => P.bar(pts, 1.2, 0.11),
   },
 
@@ -398,7 +409,7 @@ const GYM = {
     look: [0, 0.7, -0.1],
     pose: (t) => {
       const pelvis = [0, 0.5, 0];
-      return { pelvis, lean: -35, foot: [0.2, 0.086, 0.5], knee: [0, 1, 0.3], ...curl(t, { pelvis, lean: -35, upper: [0.05, -1, -0.05], from: 5, to: 130 }), grip: 1 };
+      return { pelvis, lean: -35, foot: [0.2, 0.086, 0.5], knee: [0, 1, 0.3], ...curl(t, { pelvis, lean: -35, upper: [0.2, -1, -0.05], from: 5, to: 130 }), grip: 1 };
     },
     props: (pts) => [...P.bench([0, 0.5, 0], -35), ...P.dbs(pts)],
   },
@@ -494,6 +505,7 @@ const GYM = {
         toe: [0, -Math.cos(b), -Math.sin(b)],
         hand: [0.26, 0.42, 0.72],
         elbow: [1, 0, -0.3],
+        thumbTo: [0, 0, -1],
         gripR: 0.016,
       };
     },
@@ -504,7 +516,7 @@ const GYM = {
       const r = [0, pts.anA.y + Math.cos(b) * 0.1, pts.anA.z + Math.sin(b) * 0.1];
       const mid = [0.3, (piv[1] + r[1]) / 2, (piv[2] + r[2]) / 2];
       return [
-        P.rbox([0, 0.5, 0.2], [0.42, 0.08, 1.1]),
+        P.rbox([0, 0.5, 0.2], [0.42, 0.08, 1.2]),
         P.tube([0, 0.46, -0.2], [0, 0.03, -0.2]),
         P.tube([0, 0.46, 0.6], [0, 0.03, 0.6]),
         P.tube([0, 0.03, -0.45], [0, 0.03, 0.75]),
@@ -517,7 +529,7 @@ const GYM = {
         P.cyl([-0.24, r[1], r[2]], [0.24, r[1], r[2]], 0.05, 'pad'),
         P.cyl(mid, [mid[0] + 0.16, mid[1], mid[2]], 0.02, 'chrome'),
         ...P.plates([mid[0] + 0.04, mid[1], mid[2]], [1, 0, 0], 0.13, 1),
-        ...[-1, 1].map((sd) => P.tube([sd * 0.26, 0.42, 0.72], [sd * 0.12, 0.46, 0.6], 0.016)),
+        ...[-1, 1].map((sd) => P.tube([sd * 0.26, 0.42, 0.79], [sd * 0.12, 0.46, 0.79], 0.016)),
         ...P.grips(pts, 0.12),
       ];
     },
@@ -602,6 +614,7 @@ const GYM = {
   },
 
   pallofPress: {
+    handsOk: ['loose', 'palm', 'thumb-off', 'clash'], // the right hand is wrapped over the left one, not on the handle
     cam: [2.2, 1.5, 3.2],
     look: [-0.55, 1.0, 0.2],
     dist: 1.3,
@@ -618,8 +631,10 @@ const GYM = {
         handA: h,
         handB: h,
         elbow: [0.7, -1, -0.3],
+        thumbToA: [0, 1, 0],
+        thumbToB: [0, 1, 0],
         gripRA: 0.015,
-        gripRB: 0.04,
+        gripRB: 0.042,
       };
     },
     props: (pts) => station('pallof', { x: -1.5, z: 0.38, face: [1, 0], pulleyY: 1.22 }, P.dHandle(pts.haA, [0, 1, 0], [-1.38, 1.22, 0.38])),
@@ -657,12 +672,13 @@ const GYM = {
   },
 
   dips: {
+    handsOk: ['thumb'], // the bar is thick for the shorter female thumb, which presses into its edge
     cam: QUARTER,
     look: [0, 1.15, 0],
     dist: 1.15,
     pose: (t) => {
       const lean = L(22, 8, t);
-      const chest = [0, L(1.2, 1.62, t), L(0.08, 0.0, t)];
+      const chest = [0, L(1.32, 1.62, t), L(0.24, 0.0, t)];
       const pelvis = add(chest, torsoDir(lean), -0.5);
       return {
         pelvis,
@@ -670,9 +686,10 @@ const GYM = {
         headLean: lean - 12,
         hand: [0.3, 1.05, 0],
         elbow: [0.15, 0, -1],
-        handFwd: [0, 0, 1],
-        handPalm: [0, -1, 0],
-        curl: 0.9,
+        // The palm rests on top of the bar and the fingers wrap down its outer side.
+        handFwd: [0.94, -0.34, 0],
+        handPalm: [-0.34, -0.94, 0],
+        curl: 1,
         gripR: 0.022,
         foot: add(pelvis, L([0.1, -0.45, -0.5], [0.1, -0.72, -0.38], t)),
         knee: [0, 0, 1],
@@ -740,6 +757,7 @@ const GYM = {
       hand: [0.28, 2.15, 0],
       elbow: [1, -0.3, -0.2],
       gripR: 0.018,
+      ...OVERHAND,
       foot: L([0.1, 0.2, 0.04], [0.1, 0.72, 0.4], t),
       knee: [0, 0.3, 1],
       toe: [0, -0.5, 1],
@@ -760,7 +778,7 @@ const GYM = {
       // The bar hangs from straight arms and stays close to the legs.
       const z = L(0.15, 0.1, t);
       const y = s[1] - Math.sqrt(0.555 ** 2 - (z - s[2]) ** 2);
-      return { pelvis, lean, headLean: L(45, 0, t), foot: [0.13, 0.086, 0], knee: [0.1, 0, 1], hand: [0.22, y, z], elbow: [0.3, 0, -1], grip: -1 };
+      return { pelvis, lean, headLean: L(45, 0, t), foot: [0.13, 0.086, 0], knee: [0.1, 0, 1], hand: [0.22, y, z], elbow: [0.3, 0, -1], ...OVERHAND };
     },
     props: (pts) => P.bar(pts, 1.8, true),
   },
@@ -801,7 +819,7 @@ const GYM = {
       const lean = L(-57, -88, t);
       const pelvis = add([0, 0.52, -0.3], torsoDir(lean), -0.5);
       const b = add(pelvis, frontDir(lean), 0.17);
-      return { pelvis, lean, headLean: L(-40, -75, t), foot: [0.15, 0.086, 0.62], knee: [0, 1, 0.2], hand: [0.34, b[1], b[2]], elbow: [1, 0, -0.4], grip: -1 };
+      return { pelvis, lean, headLean: L(-40, -75, t), foot: [0.15, 0.086, 0.62], knee: [0, 1, 0.2], hand: [0.34, b[1], b[2]], elbow: [1, 0, -0.4], ...OVERHAND };
     },
     props: (pts) => [
       P.rbox([0, 0.36, -0.54], [1.0, 0.1, 0.3]),

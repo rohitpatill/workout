@@ -1,7 +1,7 @@
 // Barbell batch: bench press, back squat, deadlift, bent-over row, overhead press, pull-up.
 // Units are metres, Y is up, the figure faces +Z, side A is +X (the figure's left).
 import * as P from '../props.js';
-import { L, QUARTER, SIDE, add } from '../pose-kit.js';
+import { L, OVERHAND, QUARTER, SIDE, add } from '../pose-kit.js';
 import { frontDir, torsoDir } from '../rig.js';
 
 const ARM = 0.555; // straight-arm distance from shoulder to the centre of the palm (a hair under the 0.57 reach)
@@ -38,9 +38,9 @@ export const BARBELL_ANIMS = {
         knee: [0, 1, 0.5],
         hand: [0.3, L(0.7, 1.11, e), L(-0.08, -0.25, e)],
         elbow: L([1, -0.5, 0.7], [0.6, -1, 0], e),
-        grip: -1,
+        ...OVERHAND,
+        bend: 10,
         gripR: 0.014,
-        curl: 1,
       };
     },
     props: (pts) => [
@@ -73,9 +73,9 @@ export const BARBELL_ANIMS = {
         toe: [0.3, 0, 1],
         hand: [0.4, bar[1], bar[2]],
         elbow: [0.25, -1, -0.5],
-        grip: -1,
+        ...OVERHAND,
+        bend: 12,
         gripR: 0.014,
-        curl: 1,
       };
     },
     props: (pts) => [
@@ -112,9 +112,8 @@ export const BARBELL_ANIMS = {
         knee: [0.1, 0, 1],
         hand: [0.22, y, z],
         elbow: [0.3, 0, -1],
-        grip: -1,
+        ...OVERHAND,
         gripR: 0.014,
-        curl: 1,
       };
     },
     props: (pts) => P.bar(pts, BAR, 0.225),
@@ -142,9 +141,8 @@ export const BARBELL_ANIMS = {
         knee: [0.1, 0, 1],
         hand: L(hang, [0.3, rib[1], rib[2]], e),
         elbow: L([0.25, 0, -1], [0.35, 0.8, -1], e),
-        grip: -1,
+        ...OVERHAND,
         gripR: 0.014,
-        curl: 1,
       };
     },
     props: (pts) => P.bar(pts, BAR, 0.225),
@@ -167,9 +165,9 @@ export const BARBELL_ANIMS = {
         knee: [0.1, 0, 1],
         hand: [0.28, L(1.45, 1.98, e), z],
         elbow: L([0.15, -1, 0.5], [0.3, -1, 0], e),
-        grip: -1,
+        ...OVERHAND,
+        bend: 12,
         gripR: 0.014,
-        curl: 1,
       };
     },
     props: (pts) => P.bar(pts, BAR, 0.225),
@@ -189,11 +187,10 @@ export const BARBELL_ANIMS = {
         pelvis,
         lean,
         headLean: L(0, -15, e),
-        hand: [0.3, 2.15, 0],
+        hand: [0.35, 2.15, 0],
         elbow: L([1, -0.3, -0.2], [0.5, -1, -0.1], e),
-        grip: -1,
+        ...OVERHAND,
         gripR: 0.018,
-        curl: 1,
         // Legs hang straight down with the knees a little bent and the feet behind.
         foot: add(pelvis, [0.11, -0.78, -0.28]),
         knee: [0, 0.3, 1],

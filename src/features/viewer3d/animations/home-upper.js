@@ -117,8 +117,8 @@ export const HOME_UPPER_ANIMS = {
       return [
         ...CHAIR,
         // towel: from each hand down to under the foot, with a loop across the sole
-        P.cyl(pts.haA, under, 0.014, 'rope'),
-        P.cyl(pts.haB, under, 0.014, 'rope'),
+        ...P.strand(pts, 'A', under, 0.014).specs,
+        ...P.strand(pts, 'B', under, 0.014).specs,
         P.cyl(l, r, 0.014, 'rope'),
       ];
     },
@@ -133,8 +133,9 @@ export const HOME_UPPER_ANIMS = {
       pelvis: [0, 0.5, 0],
       lean: 0,
       headLean: 0,
-      hand: L([0.08, 1.0, 0.55], [0.14, 0.8, 0.17], t),
+      hand: L([0.11, 1.0, 0.55], [0.14, 0.8, 0.17], t),
       elbow: [0.25, 0, -1],
+      thumbTo: [0, 0.93, -0.35], // the towel runs up through the fists
       curl: 1,
       gripR: 0.012,
       footA: [0.15, 0.13, L(0.72, 0.76, t)],
@@ -147,8 +148,8 @@ export const HOME_UPPER_ANIMS = {
       const under = add(pts.anA.toArray(), [0, 0.07, 0.12]);
       return [
         ...CHAIR,
-        P.cyl(pts.haA, under, 0.014, 'rope'),
-        P.cyl(pts.haB, under, 0.014, 'rope'),
+        ...P.strand(pts, 'A', under, 0.014).specs,
+        ...P.strand(pts, 'B', under, 0.014).specs,
         P.cyl(add(under, [-0.07, 0, 0]), add(under, [0.07, 0, 0]), 0.014, 'rope'),
       ];
     },
@@ -276,6 +277,7 @@ export const HOME_UPPER_ANIMS = {
     dist: 1.0,
     pose: (t) => {
       const th = rad(L(-19, 125, t));
+      const open = rad(L(0, 125, t));
       const r = 0.52;
       const SB = [-0.2, 1.43, 0];
       return {
@@ -288,11 +290,16 @@ export const HOME_UPPER_ANIMS = {
         footB: [-0.11, 0.5, 0.45],
         kneeA: [0, 0, 1],
         kneeB: [0, 0, 1],
-        handA: [0.03, 1.43, 0.5],
+        handA: [0.075, 1.43, 0.5],
         elbowA: [0, -1, 0],
         handB: [SB[0] - r * Math.sin(th), SB[1], SB[2] + r * Math.cos(th)],
         elbowB: [0, -1, 0],
-        curl: 0.3,
+        // Palms flat together at the start; the top hand then turns open with its arm.
+        handFwdA: [0, 0, 1],
+        handPalmA: [-1, 0, 0],
+        handFwdB: [-Math.sin(open), 0, Math.cos(open)],
+        handPalmB: [Math.cos(open), 0, Math.sin(open)],
+        curl: 0.1,
       };
     },
     props: () => [],

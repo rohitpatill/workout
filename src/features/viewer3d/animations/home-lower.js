@@ -91,7 +91,7 @@ export const HOME_LOWER_ANIMS = {
       const headLean = lean * 0.8;
       const c = chestOf(pelvis, lean);
       const head = add(c, torsoDir(headLean), 0.2);
-      const hand = add(add(head, frontDir(lean), -0.1), [0.07, 0, 0]);
+      const hand = add(add(head, frontDir(lean), -0.1), [0.11, 0, 0]);
       return {
         pelvis,
         lean,
@@ -301,7 +301,7 @@ export const HOME_LOWER_ANIMS = {
           toe: [0, 0, 1],
           hand: [0.2, 1.15, 0.42],
           elbow: [0.4, -0.3, -0.6],
-          grip: -1,
+          ...OVERHAND,
           gripR: 0.02,
         };
       },
