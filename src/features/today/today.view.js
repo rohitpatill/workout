@@ -1,4 +1,6 @@
-import { days, dayByDow, hasPlan } from '../workout/plan.js';
+import { dayByDow, hasPlan } from '../workout/plan.js';
+import { WEEK } from '../plans/plan-draft.js';
+import { trainedDates } from '../analytics/analytics.data.js';
 import { followingOriginalPlan } from '../workout/plans.api.js';
 import { itemsOn } from '../workout/swap.data.js';
 import { meals, targets } from '../diet/diet.js';
@@ -35,18 +37,19 @@ export function todayView(root) {
           <div class="row"><div><div class="eyebrow">${pickedDow === todayDow ? 'Today’s workout' : day.short + ' workout'}</div><h2>${esc(day.name)}</h2><p class="muted">${esc(day.focus)}</p></div>${ICON.chev}</div>
           ${bar(done, total)}
           <div class="row small"><span>${done} of ${total} sets done</span><b class="accent">${done === 0 ? 'Start' : done >= total ? 'Finished' : 'Continue'}</b></div>
-        </a>
-        ${pickedDow === todayDow && done > 0 ? `<a class="card link slim" href="#/recap"><div class="row"><span><b>Today’s recap</b><span class="small muted"> · totals, new bests, muscles worked</span></span>${ICON.chev}</div></a>` : ''}`;
+        </a>`;
     } else if (!hasPlan()) {
       workout = `<div class="card"><div class="eyebrow">Workout</div><h2>No plan yet</h2><p class="muted">Your account does not have a workout plan yet.</p><a class="btn" href="#/plans">Create a plan</a></div>`;
     } else {
       workout = `<div class="card"><div class="eyebrow">Rest</div><h2>Rest day</h2><p class="muted">Take a 30–40 minute walk. No gym today.</p></div>`;
     }
+    // Shown whichever day's workout was done today, so a session moved to another day has it too.
+    if (trainedDates().includes(date)) workout += `<a class="card link slim" href="#/recap"><div class="row"><span><b>Today’s recap</b><span class="small muted"> · totals, new bests, muscles worked</span></span>${ICON.chev}</div></a>`;
 
     root.innerHTML = `
       <header class="top with-action"><div><div class="eyebrow">${fmtDate()}</div><h1>Today</h1></div><a class="back" href="#/settings" aria-label="Settings">${ICON.gear}</a></header>
       <div class="chips" role="tablist">
-        ${[...days().map((d) => [d.dow, d.short]), [0, 'Sun']]
+        ${WEEK
           .map(([dow, label]) => `<button class="chip ${dow === pickedDow ? 'on' : ''} ${dow === todayDow ? 'now' : ''}" data-dow="${dow}">${label}</button>`)
           .join('')}
       </div>

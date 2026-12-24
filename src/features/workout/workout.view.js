@@ -5,6 +5,7 @@ import { trainedDates } from '../analytics/analytics.data.js';
 import { loadLabel } from './coach.js';
 import { itemsOn } from './swap.data.js';
 import { ICON, esc } from '../../shared/ui.js';
+import { WEEK } from '../plans/plan-draft.js';
 
 export function planView(root) {
   const todayDow = new Date().getDay();
@@ -15,16 +16,16 @@ export function planView(root) {
       <a class="btn wide" href="#/plans">Create a plan</a>`;
     return;
   }
-  const restDays = [1, 2, 3, 4, 5, 6, 0].filter((d) => !days().some((x) => x.dow === d)).length;
+  const restDays = WEEK.filter(([dow]) => !days().some((x) => x.dow === dow)).map(([, short]) => short);
   root.innerHTML = `
-    <header class="top"><div class="eyebrow">${days().length} training days, ${restDays} rest</div><h1>Workout plan</h1></header>
+    <header class="top"><div class="eyebrow">${days().length} training days, ${restDays.length} rest</div><h1>Workout plan</h1></header>
     ${days().map(
       (d) => `
       <a class="card link ${d.dow === todayDow ? 'today' : ''}" href="#/day/${d.id}">
         <div class="row"><div><div class="eyebrow">${d.short}${d.dow === todayDow ? ' · today' : ''}</div><h2>${esc(d.name)}</h2><p class="muted">${esc(d.focus)} · ${d.items.length} exercises</p></div>${ICON.chev}</div>
       </a>`,
     ).join('')}
-    <div class="card"><div class="eyebrow">Sun</div><h2>Rest</h2><p class="muted">30–40 minute walk.</p></div>
+    ${restDays.length ? `<div class="card"><div class="eyebrow">${restDays.join(', ')}</div><h2>Rest</h2><p class="muted">30–40 minute walk.</p></div>` : ''}
     <a class="btn ghost wide" href="#/plans">Manage plans</a>
     ${notes().length ? `<div class="card note"><b>Rules</b><ul>${notes().map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div>` : ''}`;
 }

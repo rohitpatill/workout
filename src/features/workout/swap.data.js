@@ -7,8 +7,13 @@ import { alternatives, applySwaps } from './swap.js';
 
 export const swapsOn = (date = dateKey()) => peekDay(date)?.swaps ?? {};
 
-/** The day's items as they are being done on that date. */
-export const itemsOn = (day, date = dateKey()) => applySwaps(day?.items ?? [], swapsOn(date));
+// The order a session is done in and shown in. An exercise added to a copied plan is stored
+// after the cool-down, but still belongs with the workout.
+const PARTS = ['main', 'cardio', 'cool'];
+const partOf = (item) => PARTS.indexOf(item.part ?? 'main');
+
+/** The day's items as they are being done on that date, in order. */
+export const itemsOn = (day, date = dateKey()) => applySwaps(day?.items ?? [], swapsOn(date)).sort((a, b) => partOf(a) - partOf(b));
 
 /** Swaps `from` (an exercise in the plan) for `to` on that date; no `to` undoes the swap. */
 export function setSwap(date, from, to) {
