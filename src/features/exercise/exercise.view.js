@@ -25,8 +25,12 @@ export function exerciseView(root, [id], query) {
     return;
   }
   const date = dateKey();
-  const day = query.d === 'warmup' ? null : dayById(query.d);
-  const items = query.d === 'warmup' ? warmup() : itemsOn(day, date);
+  // The warm-up is the same every day; `day` in its address is the workout it leads to.
+  const warm = query.d === 'warmup';
+  const day = warm ? null : dayById(query.d);
+  const nextDay = warm ? dayById(query.day) : null;
+  const here = warm ? `warmup${nextDay ? `&day=${nextDay.id}` : ''}` : query.d;
+  const items = warm ? warmup() : itemsOn(day, date);
   const idx = items.findIndex((i) => i.ex === id);
   // An exercise that was swapped out today leads to the one taking its place.
   if (idx < 0 && day && swapsOn(date)[id]) {
@@ -42,7 +46,7 @@ export function exerciseView(root, [id], query) {
   const canSwap = choices.length > 0 || !!item.from;
   const unit = ex.unit ?? 'kg';
   const fields = FIELDS[unit];
-  const sessions = lastSessions(id, date, 2);
+  const sessions = lastSessions(id, date, 2, { warm });
   const last = sessions[0] ?? null;
 
   root.innerHTML = `
@@ -70,8 +74,8 @@ export function exerciseView(root, [id], query) {
     ${ex.back ? `<section class="card note"><b>${backNoteTitle()}</b><p>${esc(ex.back)}</p></section>` : ''}
     <a class="btn ghost wide" href="${videoUrl(ex.name)}" target="_blank" rel="noopener">Watch a real video demo</a>
     <div class="row gap nav2">
-      ${prev ? `<a class="btn ghost" href="#/ex/${prev.ex}?d=${query.d}">${ICON.back} Previous</a>` : '<span></span>'}
-      ${next ? `<a class="btn" href="#/ex/${next.ex}?d=${query.d}">Next: ${esc(exerciseInfo(next.ex).name)} ${ICON.chev}</a>` : `<a class="btn" data-a="finish" href="${query.d && query.d !== 'warmup' ? '#/day/' + query.d : '#/plan'}">Finish</a>`}
+      ${prev ? `<a class="btn ghost" href="#/ex/${prev.ex}?d=${here}">${ICON.back} Previous</a>` : '<span></span>'}
+      ${next ? `<a class="btn" href="#/ex/${next.ex}?d=${here}">Next: ${esc(exerciseInfo(next.ex).name)} ${ICON.chev}</a>` : `<a class="btn" data-a="finish" href="${day ?? nextDay ? `#/day/${(day ?? nextDay).id}` : '#/plan'}">${nextDay ? `Go to the workout ${ICON.chev}` : 'Finish'}</a>`}
     </div>
     ${
       canSwap
@@ -119,16 +123,15 @@ export function exerciseView(root, [id], query) {
   import('../viewer3d/viewer.js').then(openViewer);
 
   const logger = root.querySelector('#logger');
-  const rows = () => {
-    const saved = peekDay(date)?.sets?.[id] ?? [];
-    return Math.max(item.sets, saved.length);
-  };
+  const part = warm ? 'warm' : 'sets';
+  const savedSets = () => peekDay(date)?.[part]?.[id] ?? [];
+  const rows = () => Math.max(item.sets, savedSets().length);
   const ghost = (i, key) => {
     const s = last?.sets[Math.min(i, last.sets.length - 1)];
     return s?.[key] ?? '';
   };
   const paintLogger = () => {
-    const saved = peekDay(date)?.sets?.[id] ?? [];
+    const saved = savedSets();
     const n = rows();
     const plan = coach(id, item, sessions, saved, n, date);
     const range = repRange(item.reps);
@@ -151,12 +154,12 @@ export function exerciseView(root, [id], query) {
   };
   // The best set of this exercise today, if it beats every earlier day.
   const bestToday = () => {
-    const e = sessionRecap(allDays(), date)?.exercises.find((x) => x.ex === id);
+    const e = warm ? null : sessionRecap(allDays(), date)?.exercises.find((x) => x.ex === id);
     return e?.best ? e : null;
   };
   const sheet = root.querySelector('.swap-sheet');
   const setAt = (i) => {
-    const sets = (dayLog(date).sets[id] ??= []);
+    const sets = ((dayLog(date)[part] ??= {})[id] ??= []);
     while (sets.length <= i) sets.push({});
     return sets[i];
   };
@@ -207,7 +210,7 @@ export function exerciseView(root, [id], query) {
     else if (a === 'swap-close') sheet.hidden = true;
     else if (a === 'finish') {
       // The last exercise of a workout leads to the recap once something has been logged.
-      if (query.d && query.d !== 'warmup' && trainedDates().includes(date)) btn.href = '#/recap';
+      if (!warm && query.d && trainedDates().includes(date)) btn.href = '#/recap';
     } else if (a === 'zin') viewer.zoom(0.8);
     else if (a === 'zout') viewer.zoom(1.25);
     else if (a === 'add') {

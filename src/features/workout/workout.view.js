@@ -36,12 +36,12 @@ const SECTIONS = [
   ['cool', 'Cool-down · 5 minutes'],
 ];
 
-const exRow = (item, dayId, date, n) => {
+const exRow = (item, dayId, date, n, warm = false) => {
   const ex = exerciseInfo(item.ex);
-  const done = Math.min(item.sets, doneCount(date, item.ex));
-  const load = loadLabel(item.ex, lastSets(item.ex, date));
+  const done = Math.min(item.sets, doneCount(date, item.ex, { warm }));
+  const load = loadLabel(item.ex, lastSets(item.ex, date, { warm }));
   return `
-    <a class="ex-row" href="#/ex/${item.ex}?d=${dayId}">
+    <a class="ex-row" href="#/ex/${item.ex}?d=${warm ? `warmup&day=${dayId}` : dayId}">
       <span class="num ${done >= item.sets ? 'done' : ''}">${done >= item.sets ? ICON.check : n}</span>
       <span class="grow"><b>${esc(ex.name)}</b><span class="muted small">${item.sets} × ${esc(item.reps)}${load ? ` · ${esc(load)}` : ''}${done && done < item.sets ? ` · ${done} done` : ''}${item.from ? ' · swapped today' : ''}</span></span>
       ${ICON.chev}
@@ -60,7 +60,7 @@ export function dayView(root, [id]) {
     <header class="top with-back"><a class="back" href="#/plan" aria-label="Back to plan">${ICON.back}</a><div><div class="eyebrow">${day.short} · ${day.items.length} exercises</div><h1>${esc(day.name)}</h1></div></header>
     <p class="muted lead">${esc(day.focus)}. Tap an exercise to see how to do it and log your sets.</p>
     <h3>Warm-up · ${warmup().some((w) => w.part === 'cardio') ? '5–10 minutes' : '5 minutes'}</h3>
-    <div class="card list">${warmup().map((w, i) => exRow(w, 'warmup', date, i + 1)).join('')}</div>
+    <div class="card list">${warmup().map((w, i) => exRow(w, day.id, date, i + 1, true)).join('')}</div>
     ${SECTIONS.map(([part, title]) => {
       const items = todays.filter((it) => (it.part ?? 'main') === part);
       return items.length ? `<h3>${title}</h3><div class="card list">${items.map((it, i) => exRow(it, day.id, date, i + 1)).join('')}</div>` : '';

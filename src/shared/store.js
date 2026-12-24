@@ -3,7 +3,8 @@
 // accounts are on, shared/sync.js copies changes to and from the server in the background.
 //
 // Stored shape:
-//   days: { 'YYYY-MM-DD': { sets: { exId: [{ w, r, done }] }, meals: {}, supp: {}, water: 0 } }
+//   days: { 'YYYY-MM-DD': { sets: { exId: [{ w, r, done }] }, warm: { exId: [...] }, meals: {}, supp: {}, water: 0 } }
+//         warm holds the warm-up, kept apart so it never ticks off the workout itself
 //   body: [{ d: 'YYYY-MM-DD', w: kg, waist: cm }]
 //   meta: what sync needs to know (see below). Never exported in backups.
 //
@@ -96,22 +97,22 @@ export const peekDay = (date) => state.days[date];
 export const allDays = () => state.days;
 
 // The most recent earlier sessions of an exercise that have at least one completed set,
-// newest first.
-export function lastSessions(exId, before = dateKey(), count = 1) {
+// newest first. A warm-up was kept with the workout before it had a place of its own.
+export function lastSessions(exId, before = dateKey(), count = 1, { warm = false } = {}) {
   const found = [];
   const dates = Object.keys(state.days)
     .filter((d) => d < before)
     .sort()
     .reverse();
   for (const d of dates) {
-    const sets = state.days[d].sets?.[exId]?.filter((s) => s.done);
+    const sets = ((warm && state.days[d].warm?.[exId]) || state.days[d].sets?.[exId])?.filter((s) => s.done);
     if (sets?.length && found.push({ date: d, sets }) >= count) break;
   }
   return found;
 }
-export const lastSets = (exId, before) => lastSessions(exId, before)[0] ?? null;
+export const lastSets = (exId, before, opts) => lastSessions(exId, before, 1, opts)[0] ?? null;
 
-export const doneCount = (date, exId) => state.days[date]?.sets?.[exId]?.filter((s) => s.done).length ?? 0;
+export const doneCount = (date, exId, { warm = false } = {}) => state.days[date]?.[warm ? 'warm' : 'sets']?.[exId]?.filter((s) => s.done).length ?? 0;
 
 export const body = () => state.body.slice().sort((a, b) => (a.d < b.d ? -1 : 1));
 

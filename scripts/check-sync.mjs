@@ -101,6 +101,16 @@ pull();
 push();
 ok('an undone change stays undone', !server[next].data.swaps && server[next].data.sets.squat[0].done === true);
 
+// The warm-up has its own list, so the same exercise later in the workout stays undone.
+(store.dayLog(next).warm ??= {}).walk = [{ r: 5, done: true }];
+store.save();
+ok('a warm-up tick does not tick the workout', store.doneCount(next, 'walk') === 0 && store.doneCount(next, 'walk', { warm: true }) === 1);
+ok('the warm-up is remembered as a warm-up', store.lastSets('walk', '2026-12-27') === null && store.lastSets('walk', '2026-12-27', { warm: true }).sets[0].r === 5);
+put(next, { ...copy(server[next].data), water: 4 });
+pull();
+push();
+ok('and it syncs like the rest', server[next].data.warm.walk[0].done && server[next].data.water === 4);
+
 // A change made while an upload is under way.
 store.dayLog(next).water = 5;
 store.save();
