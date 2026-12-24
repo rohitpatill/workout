@@ -119,12 +119,14 @@ function route() {
   location.hash = '#/';
 }
 
-const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '');
+// Never redraw under someone who is typing, or on a screen holding unsaved work (a plan
+// being edited, the profile questions, the sign-in steps).
+const busy = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '') || /^#\/(plans|profile|settings|admin)/.test(location.hash) || app.classList.contains('locked');
 
 // Shows changed data without disturbing the screen: a view that can update itself does
 // (cleanup.refresh), any other is drawn again at the same scroll position.
 function refresh() {
-  if (typing()) return;
+  if (busy()) return;
   if (cleanup?.refresh) {
     cleanup.refresh();
     return;
@@ -137,7 +139,7 @@ function refresh() {
 // An app left open overnight still shows yesterday, and would save to it. Draw again as soon
 // as the date has changed: on coming back to the app, or within a minute while it is open.
 function checkDate() {
-  if (document.visibilityState === 'visible' && drawnOn !== dateKey() && !typing()) route();
+  if (document.visibilityState === 'visible' && drawnOn !== dateKey() && !busy()) route();
 }
 
 // Start-up: restore the session (if accounts are on), point storage at that account's
