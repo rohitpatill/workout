@@ -22,6 +22,11 @@ function curl(t, { lean = 0, pelvis = [0, 0.95, 0], upper = [0.06, -1, 0.03], fr
   return armFK(sh(pelvis, lean), upper, [0, -Math.cos(a), Math.sin(a)]);
 }
 
+// How a dumbbell is held in a press, lying or seated: the forearm stays upright under the
+// weight, the handles sit in one line across the body and the palms face the feet (which
+// is forward when seated).
+const PRESS_GRIP = { handFwd: [0, 1, 0], handPalm: [0, 0, 1], curl: 1 };
+
 function seatedPress(t) {
   return {
     pelvis: [0, 0.5, 0],
@@ -29,6 +34,7 @@ function seatedPress(t) {
     ...SEATED_FEET,
     hand: L([0.37, 1.04, 0.06], [0.21, 1.54, -0.05], t),
     elbow: [0.9, -1, 0.15],
+    ...PRESS_GRIP,
   };
 }
 
@@ -126,8 +132,11 @@ const GYM = {
       lean: -40,
       foot: [0.2, 0.086, 0.5],
       knee: [0, 1, 0.3],
-      hand: L([0.34, 0.95, -0.2], [0.19, 1.43, -0.3], t),
+      // The dumbbells go straight up first and come together near the top, which keeps
+      // the forearms upright under them the whole way.
+      hand: [L(0.34, 0.19, t * t), L(0.95, 1.43, t), L(-0.2, -0.3, t)],
       elbow: [0.7, -1, 0.1],
+      ...PRESS_GRIP,
     }),
     props: (pts) => [...P.bench([0, 0.5, 0], -40), ...P.dbs(pts)],
   },
@@ -142,6 +151,7 @@ const GYM = {
       knee: [0, 1, 0.5],
       hand: L([0.36, 0.66, -0.13], [0.2, 1.1, -0.2], t),
       elbow: [1, -0.6, 0.3],
+      ...PRESS_GRIP,
     }),
     props: (pts) => [...P.bench([0, 0.56, 0.25], -90, 1.15), ...P.dbs(pts)],
   },
