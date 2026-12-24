@@ -228,7 +228,10 @@ export const CONDITIONING_ANIMS = {
         knee: [0.1, 0, 1],
         hand: [0.24, S[1] - 0.545, S[2] + L(-0.01, 0.12, t)],
         elbow: [0.3, 0, -1],
-        grip: -1,
+        // Overhand: palms facing the legs, the dumbbells level and across the thighs.
+        handFwd: [0, -1, 0],
+        handPalm: [0, 0, -1],
+        curl: 1,
       };
     },
     props: (pts) => P.dbs(pts),
