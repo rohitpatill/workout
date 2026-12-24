@@ -19,7 +19,13 @@ A second checker makes sure the pose is one a human body can get into:
 node scripts/check-anatomy.mjs src/features/viewer3d/animations/<batch>.js
 ```
 
-It measures every joint at nine points of the movement against end-of-range limits: how far the upper arm goes behind or across the body, which way the elbow and knee fold, wrist bend and forearm rotation (when `handFwd` / `handPalm` are set), hip, ankle and neck angles, and hands or knees passing through the torso, head or other leg. The torso of the figure does not bend or twist, so a movement that needs spine rotation (an open book, a bicycle crunch) has to stay inside what the shoulders and hips can do on their own. If a rule is wrong for one exercise, list its code in the animation: `anatomyOk: ['wrist-ext']`, with a comment saying why. `npm run check:poses` runs both checkers on every animation.
+It measures every joint at nine points of the movement against end-of-range limits: how far the upper arm goes behind or across the body, which way the elbow and knee fold, wrist bend and forearm rotation (when `handFwd` / `handPalm` are set), hip, ankle and neck angles, and hands or knees passing through the torso, head or other leg. The torso of the figure does not bend or twist, so a movement that needs spine rotation (an open book, a bicycle crunch) has to stay inside what the shoulders and hips can do on their own. If a rule is wrong for one exercise, list its code in the animation: `anatomyOk: ['wrist-ext']`, with a comment saying why. `npm run check:poses` runs both checkers, and the hand checker below, on every animation.
+
+```bash
+node scripts/check-hands.mjs --only <name>
+```
+
+It puts the pose on both 3D figures and checks that the hands really hold the equipment: fingers touch it, nothing passes through it, the palm is against it. People copy what they see, so a wrong grip can hurt them. Look up photos of the real grip first, then look at the hands close up. An exception is declared as `handsOk: ['clash']`, with a comment saying why.
 
 ## The figure
 
@@ -48,7 +54,12 @@ It measures every joint at nine points of the movement against end-of-range limi
 | `gripR` | Radius of the thing held, in metres. Dumbbell or bar `0.014`, rope `0.012`, thick bar `0.02`. |
 | `curl` | Finger curl 0..1. Defaults to 1 (closed fist) or about 0.1 when `handFwd` is given. Use `0.2`-`0.4` for relaxed open hands. |
 | `handFwd`, `handPalm` | Explicit directions for the fingers and for the palm. Needed whenever the hand is not simply in line with the forearm: hands flat on the floor are `handFwd: [0, 0, 1], handPalm: [0, -1, 0]` (spread `...ON_FLOOR`). |
+| `thumbTo: [x, y, z]` | For a bar or handle whose direction is fixed: the way the thumb side points along it. The hand lines itself up with the handle and stays as straight on the forearm as it can. Spread `...OVERHAND` or `...UNDERHAND` for a bar across the body. Prefer this to `grip`, which does not line up with anything. |
+| `bend` | With `thumbTo`: degrees the wrist is bent back (about 10 in a barbell press). |
+| `hold: 'cup'` | An open hand shaped round something wide, such as a dumbbell head. For one dumbbell held in both hands spread `...cupHands(tilt, turn)`, use `hand.x = CUP_X`, and draw it with `cupDb(pts, tilt)`. |
 | `gRot: [x, y, z]`, `gPos: [x, y, z]` | Rotate (degrees) and move the whole figure and its equipment. Side-lying poses are built standing and then rotated: `gRot: [0, 0, -70]` tips the figure onto its A side. |
+
+When the hands hold something, the fingers close on it by themselves; `curl` only matters for empty hands.
 
 Any field can be set for one side only by adding `A` or `B`: `handA`, `footB`, `kneeB`, `elbowA`, `toeB`, `handFwdA`, `curlB`. A one-sided value is used exactly as given (not mirrored).
 
@@ -119,10 +130,11 @@ gobletSquat: {
     const pelvis = L([0, 0.5, -0.24], [0, 0.95, 0], t);
     const lean = L(26, 3, t);
     const c = chestOf(pelvis, lean);
-    const hand = add(add(c, frontDir(lean), 0.22), torsoDir(lean), -0.12);   // in front of the chest
-    return { pelvis, lean, headLean: lean * 0.3, foot: [0.2, 0.086, 0], knee: [0.4, 0, 1], toe: [0.3, 0, 1], hand: [0.07, hand[1], hand[2]], elbow: [0.5, -1, 0], curl: 0.6 };
+    const hand = add(add(c, frontDir(lean), 0.18), torsoDir(lean), -0.01);   // close to the chest
+    // The palms cup the top head of the dumbbell; the fingers never squeeze round the handle.
+    return { pelvis, lean, headLean: lean * 0.3, foot: [0.2, 0.086, 0], knee: [0.4, 0, 1], toe: [0.3, 0, 1], hand: [CUP_X, hand[1], hand[2]], elbow: [0.2, -1, 0.1], ...cupHands() };
   },
-  props: (pts) => P.db(P.midpoint(pts.haA, pts.haB), [0, 1, 0]),
+  props: (pts) => cupDb(pts),
 },
 
 // Push-up: body straight on the toes, chest height 0.2 -> 0.6.
