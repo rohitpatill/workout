@@ -1541,7 +1541,7 @@ a.row.hist > span:last-child {
 .swapped {
   margin-top: -6px;
 }
-.sheet {
+.swap-sheet {
   position: fixed;
   inset: 0;
   z-index: 20;
@@ -1550,7 +1550,7 @@ a.row.hist > span:last-child {
   align-items: flex-end;
   justify-content: center;
 }
-.sheet[hidden] {
+.swap-sheet[hidden] {
   display: none;
 }
 .sheet-body {

@@ -74,7 +74,7 @@ export function exerciseView(root, [id], query) {
     </div>
     ${
       canSwap
-        ? `<div class="sheet" hidden>
+        ? `<div class="swap-sheet" hidden>
             <div class="sheet-body" role="dialog" aria-label="Swap exercise">
               <div class="row"><h3>Swap for today</h3><button class="back" data-a="swap-close" aria-label="Close">${ICON.close}</button></div>
               <p class="small muted">Machine taken, or it does not feel right? Pick another exercise for the same muscles. Your plan stays as it is; this changes today only.</p>
@@ -147,7 +147,7 @@ export function exerciseView(root, [id], query) {
     const e = sessionRecap(allDays(), date)?.exercises.find((x) => x.ex === id);
     return e?.best ? e : null;
   };
-  const sheet = root.querySelector('.sheet');
+  const sheet = root.querySelector('.swap-sheet');
   const setAt = (i) => {
     const sets = (dayLog(date).sets[id] ??= []);
     while (sets.length <= i) sets.push({});
