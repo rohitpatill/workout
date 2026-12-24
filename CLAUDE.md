@@ -1,5 +1,17 @@
 # Forge: working rules
 
+Forge is a phone-first workout and diet web app with 3D exercise demos (Vite, vanilla JS,
+three.js, Supabase). It is live and used by real people.
+
+## Where to find things
+
+- `context/INDEX.md` (a local folder, not in git): the hand-over notes. Read the
+  "CURRENT STATE" section of `context/01-state.md` before starting any work, and update the
+  notes when something changes.
+- `README.md`: what the app is and how to run it.
+- `docs/authoring-exercises.md`: how exercises and their 3D demos are written.
+- `supabase/migrations/`: every database change, in order.
+
 ## Commits and pushes
 
 - Make logical commits: one commit per feature or fix, each with its own clear message.
@@ -9,6 +21,16 @@
 - Work on a local feature branch cut from `main`.
 - Pushing `main` deploys to production (Vercel). Ask before merging into `main` or
   pushing; once the go-ahead is given, push all the logical commits together.
+
+## Before a commit
+
+- `npm run check`, `npm run check:poses` and `npx vite build` must all pass.
+- Anything visible is looked at in the running app first (`npm run dev:local`, port 5181).
+
+## 3D demos
+
+- Before judging or changing a demo, look the exercise up on the web and copy what real
+  references show, down to how the weight is held. Do not fix from memory.
 
 ## Plans
 
