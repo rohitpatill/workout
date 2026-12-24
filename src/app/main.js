@@ -116,6 +116,21 @@ function route() {
   location.hash = '#/';
 }
 
+const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '');
+
+// Shows changed data without disturbing the screen: a view that can update itself does
+// (cleanup.refresh), any other is drawn again at the same scroll position.
+function refresh() {
+  if (typing()) return;
+  if (cleanup?.refresh) {
+    cleanup.refresh();
+    return;
+  }
+  const y = window.scrollY;
+  route();
+  window.scrollTo(0, y);
+}
+
 // Start-up: restore the session (if accounts are on), point storage at that account's
 // data, then draw. Signing in or out later repeats the last two steps.
 async function start() {
@@ -135,10 +150,8 @@ async function start() {
     else if (location.hash && location.hash !== '#/') location.hash = '#/';
     else route();
   });
-  // When another device's changes arrive, redraw, unless the person is typing.
-  onDownloaded(() => {
-    if (!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '')) route();
-  });
+  // When another device's changes arrive, show them, unless the person is typing.
+  onDownloaded(refresh);
   window.addEventListener('hashchange', route);
   route();
 }

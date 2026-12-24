@@ -239,11 +239,14 @@ export function exerciseView(root, [id], query) {
     save();
   };
 
-  return () => {
+  const cleanup = () => {
     closed = true;
     keepAwake(false);
     document.body.classList.remove('noscroll');
     viewer.dispose();
     root.onclick = root.onchange = null;
   };
+  // New data from another device only touches the set list; the demo keeps playing.
+  cleanup.refresh = paintLogger;
+  return cleanup;
 }

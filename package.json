@@ -9,7 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "preview:local": "vite build --mode noauth --outDir dist-local && vite preview --outDir dist-local --port 5182",
-    "check": "node scripts/check-analytics.mjs && node scripts/check-generators.mjs && node scripts/check-swap.mjs",
+    "check": "node scripts/check-analytics.mjs && node scripts/check-sync.mjs && node scripts/check-generators.mjs && node scripts/check-swap.mjs",
     "check:analytics": "node scripts/check-analytics.mjs",
     "check:poses": "node scripts/check-poses.mjs src/features/viewer3d/poses.js && node scripts/check-anatomy.mjs src/features/viewer3d/poses.js --quiet && node scripts/check-hands.mjs --quiet"
   },

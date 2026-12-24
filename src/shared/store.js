@@ -172,6 +172,15 @@ export function markUploaded({ days = [], body: bodyRows = [] }) {
 
 export const syncCursors = () => ({ days: state.meta.cursorDays, body: state.meta.cursorBody });
 
+// Same contents, whatever order the fields are in: the database hands a record back with
+// its fields rearranged, and that alone must not look like a change.
+export function sameRecord(a, b) {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b || Array.isArray(a) !== Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => Object.hasOwn(b, k) && sameRecord(a[k], b[k]));
+}
+
 /**
  * Takes in rows downloaded from the server. A record with a change waiting to upload is
  * left alone: the local change is newer and will overwrite the server copy. Returns how
@@ -182,7 +191,7 @@ export function applyDownloaded({ days = [], body: bodyRows = [] }) {
   for (const row of days) {
     if (row.updated_at > state.meta.cursorDays) state.meta.cursorDays = row.updated_at;
     if (state.meta.dirtyDays[row.day]) continue;
-    if (JSON.stringify(state.days[row.day]) === JSON.stringify(row.data)) continue;
+    if (sameRecord(state.days[row.day], row.data)) continue;
     state.days[row.day] = row.data;
     changed += 1;
   }
@@ -191,7 +200,7 @@ export function applyDownloaded({ days = [], body: bodyRows = [] }) {
     if (state.meta.dirtyBody[row.day]) continue;
     const had = state.body.find((e) => e.d === row.day);
     const next = row.deleted || row.weight_kg === null ? null : { d: row.day, w: Number(row.weight_kg), ...(row.waist_cm === null ? {} : { waist: Number(row.waist_cm) }) };
-    if (JSON.stringify(had ?? null) === JSON.stringify(next)) continue;
+    if (sameRecord(had ?? null, next)) continue;
     state.body = state.body.filter((e) => e.d !== row.day);
     if (next) state.body.push(next);
     changed += 1;
