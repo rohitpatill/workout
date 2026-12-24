@@ -628,6 +628,10 @@ const GYM = {
       knee: [0, 0, 1],
       handA: L([0.22, 0.43, 0.2], [0.27, 0.82, 0.04], t),
       elbowA: [0.2, 1, -0.8],
+      // Palm facing the body, so the dumbbell points front to back all the way up.
+      handFwdA: [0, -1, 0],
+      handPalmA: [-1, 0, 0],
+      curlA: 1,
       handB: [-0.2, 0.5, 0.3],
       elbowB: [-0.5, 0, -1],
       handFwdB: [0, 0, 1],
