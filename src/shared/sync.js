@@ -2,9 +2,10 @@
 //
 // The device is the source of truth while it has unsent changes; the server is otherwise.
 //   upload    records changed here go up as whole rows (one row per day).
-//   download  rows the server changed since this device last looked come down. A record
-//             with an unsent local change is skipped, and the local change then replaces
-//             the server copy ("last write wins", per day).
+//   download  rows the server changed since this device last looked come down. A day with
+//             an unsent local change is merged with the server's copy (mergeRecords in
+//             store.js), so work logged on two devices is kept from both. A measurement
+//             with an unsent change is skipped and replaces the server's.
 // Sync runs at sign-in, shortly after every local change, when the connection returns and
 // when the app comes back to the foreground. Nothing here blocks the screens.
 //

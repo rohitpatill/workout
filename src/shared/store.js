@@ -15,8 +15,10 @@ let KEY = LOCAL_KEY;
 // meta.dirtyDays / meta.dirtyBody: records changed on this device and not yet uploaded,
 // as { date: revision }. The revision goes up on every change, so an upload that was
 // already under way cannot mark a newer change as done. meta.deletedBody: measurement
-// dates deleted here. meta.cursor*: the server time of the last row downloaded.
-const emptyMeta = () => ({ dirtyDays: {}, dirtyBody: {}, deletedBody: {}, cursorDays: '', cursorBody: '' });
+// dates deleted here. meta.baseDays: for a changed day, how it was when this device and the
+// server last agreed (null: there was nothing), so changes made on two devices can be told
+// apart and both kept. meta.cursor*: the server time of the last row downloaded.
+const emptyMeta = () => ({ dirtyDays: {}, baseDays: {}, dirtyBody: {}, deletedBody: {}, cursorDays: '', cursorBody: '' });
 
 function load() {
   let raw = {};
@@ -35,6 +37,8 @@ function markAllDirty(target) {
   for (const date of Object.keys(target.days)) target.meta.dirtyDays[date] = 1;
   for (const entry of target.body) target.meta.dirtyBody[entry.d] = 1;
 }
+
+const copy = (v) => (v === undefined ? null : JSON.parse(JSON.stringify(v)));
 
 let state = load();
 const listeners = new Set();
@@ -77,6 +81,7 @@ export const dateKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMon
 
 /** The day's record, for writing. Follow the change with save(). Use peekDay() to read. */
 export function dayLog(date = dateKey()) {
+  if (!state.meta.dirtyDays[date]) state.meta.baseDays[date] = copy(state.days[date]);
   const log = (state.days[date] ??= {});
   log.sets ??= {};
   log.meals ??= {};
@@ -135,7 +140,7 @@ export const exportData = () => JSON.stringify({ days: state.days, body: state.b
 
 export function importData(json) {
   const data = JSON.parse(json);
-  if (typeof data !== 'object' || !data || typeof data.days !== 'object') throw new Error('Not a backup file from this app');
+  if (typeof data !== 'object' || !data || typeof data.days !== 'object' || !data.days) throw new Error('Not a backup file from this app');
   const meta = { ...emptyMeta(), cursorDays: state.meta.cursorDays, cursorBody: state.meta.cursorBody };
   // Measurements that existed before the import and are not in the backup count as deleted.
   const kept = new Set((Array.isArray(data.body) ? data.body : []).map((e) => e.d));
@@ -152,7 +157,7 @@ export function importData(json) {
 export function pendingChanges() {
   const days = Object.entries(state.meta.dirtyDays)
     .filter(([date]) => state.days[date])
-    .map(([date, rev]) => ({ date, rev, data: state.days[date] }));
+    .map(([date, rev]) => ({ date, rev, data: copy(state.days[date]) }));
   const bodyRows = Object.entries(state.meta.dirtyBody).map(([date, rev]) => {
     const entry = state.body.find((e) => e.d === date);
     return { date, rev, deleted: !entry, w: entry?.w ?? null, waist: entry?.waist ?? null };
@@ -164,7 +169,12 @@ export const pendingCount = () => Object.keys(state.meta.dirtyDays).length + Obj
 
 /** Marks uploaded records as done, unless they changed again while the upload ran. */
 export function markUploaded({ days = [], body: bodyRows = [] }) {
-  for (const { date, rev } of days) if (state.meta.dirtyDays[date] === rev) delete state.meta.dirtyDays[date];
+  for (const { date, rev, data } of days) {
+    if (state.meta.dirtyDays[date] === rev) {
+      delete state.meta.dirtyDays[date];
+      delete state.meta.baseDays[date];
+    } else if (state.meta.dirtyDays[date]) state.meta.baseDays[date] = data;
+  }
   for (const { date, rev } of bodyRows) {
     if (state.meta.dirtyBody[date] !== rev) continue;
     delete state.meta.dirtyBody[date];
@@ -184,18 +194,48 @@ export function sameRecord(a, b) {
   return keys.length === Object.keys(b).length && keys.every((k) => Object.hasOwn(b, k) && sameRecord(a[k], b[k]));
 }
 
+const isObject = (v) => !!v && typeof v === 'object';
+
 /**
- * Takes in rows downloaded from the server. A record with a change waiting to upload is
- * left alone: the local change is newer and will overwrite the server copy. Returns how
- * many records changed here.
+ * Puts together two versions of a record that both grew out of `base`. What only one side
+ * changed is taken from that side, down to a single field of a single set. Where both
+ * changed the same field, this device wins; for water the higher count does. (Adding the two
+ * up would count twice when an upload arrived but its answer was lost on a weak signal.)
+ */
+export function mergeRecords(base, mine, theirs, key = '') {
+  if (sameRecord(mine, theirs) || sameRecord(theirs, base)) return mine;
+  if (sameRecord(mine, base)) return theirs;
+  if (isObject(mine) && isObject(theirs) && Array.isArray(mine) === Array.isArray(theirs)) {
+    const from = isObject(base) ? base : {};
+    const out = Array.isArray(mine) ? [] : {};
+    for (const k of new Set([...Object.keys(theirs), ...Object.keys(mine)])) {
+      const v = mergeRecords(from[k], mine[k], theirs[k], k);
+      if (v !== undefined) out[k] = v;
+    }
+    return out;
+  }
+  if (key === 'water') return Math.max(mine ?? 0, theirs ?? 0);
+  return mine ?? theirs;
+}
+
+/**
+ * Takes in rows downloaded from the server. A day with a change waiting to upload is merged
+ * with the server's copy, so neither device's work is lost; the result then goes up. (A
+ * restored backup has no common starting point and replaces the server copy, as does a
+ * changed measurement.) Returns how many records changed here.
  */
 export function applyDownloaded({ days = [], body: bodyRows = [] }) {
   let changed = 0;
   for (const row of days) {
     if (row.updated_at > state.meta.cursorDays) state.meta.cursorDays = row.updated_at;
-    if (state.meta.dirtyDays[row.day]) continue;
-    if (sameRecord(state.days[row.day], row.data)) continue;
-    state.days[row.day] = row.data;
+    let next = row.data;
+    if (state.meta.dirtyDays[row.day]) {
+      if (!(row.day in state.meta.baseDays)) continue;
+      next = mergeRecords(state.meta.baseDays[row.day] ?? undefined, state.days[row.day], row.data);
+      state.meta.baseDays[row.day] = copy(row.data);
+    }
+    if (sameRecord(state.days[row.day], next)) continue;
+    state.days[row.day] = copy(next);
     changed += 1;
   }
   for (const row of bodyRows) {

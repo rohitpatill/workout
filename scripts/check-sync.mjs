@@ -63,6 +63,70 @@ put(day, other);
 ok('an unsent local change is not overwritten', pull() === 0 && store.peekDay(day).water === 7);
 push();
 ok('and it reaches the server', server[day].data.water === 7);
+ok('after which nothing looks changed', pull() === 0 && store.pendingCount() === 0);
+
+// A second device that has not heard of today's workout logs a glass of water.
+const next = '2026-12-26';
+const squat = [{ w: 60, r: 8, done: true }, { w: 60, r: 8, done: true }];
+put(next, { sets: { squat }, meals: {}, supp: {}, water: 3 });
+store.dayLog(next).water = 1;
+store.save();
+pull();
+push();
+ok('a glass of water does not erase the workout', server[next].data.sets.squat?.length === 2 && server[next].data.water === 3);
+
+// Both devices go on with the same exercise.
+const theirs = copy(server[next].data);
+theirs.sets.squat.push({ w: 62.5, r: 6, done: true });
+theirs.meals.lunch = true;
+const mine = store.dayLog(next);
+mine.sets.squat[1].r = 7;
+mine.sets.press = [{ w: 20, r: 10, done: true }];
+store.save();
+put(next, theirs);
+pull();
+push();
+const both = server[next].data;
+ok('both sides of an exercise are kept', both.sets.squat.length === 3 && both.sets.squat[1].r === 7 && both.sets.squat[2].w === 62.5 && both.sets.press[0].w === 20 && both.meals.lunch === true);
+
+// Undoing a tick right after it was uploaded: the server's older copy must not bring it back.
+store.dayLog(next).sets.squat[0].done = false;
+store.dayLog(next).swaps = { squat: 'press' };
+store.save();
+push();
+delete store.dayLog(next).swaps;
+store.dayLog(next).sets.squat[0].done = true;
+store.save();
+pull();
+push();
+ok('an undone change stays undone', !server[next].data.swaps && server[next].data.sets.squat[0].done === true);
+
+// A change made while an upload is under way.
+store.dayLog(next).water = 5;
+store.save();
+const sent = store.pendingChanges();
+store.dayLog(next).water = 6;
+store.save();
+for (const d of sent.days) put(d.date, d.data);
+store.markUploaded(sent);
+pull();
+push();
+ok('a change made during an upload is counted once', server[next].data.water === 6 && store.peekDay(next).water === 6);
+
+// A restored backup replaces what the server has.
+store.importData(JSON.stringify({ days: { [next]: { sets: { squat: [{ w: 50, r: 5, done: true }] } } }, body: [] }));
+put(next, { sets: { press: [{ w: 1, r: 1, done: true }] }, water: 9 });
+pull();
+push();
+ok('a restored backup wins', server[next].data.sets.squat[0].w === 50 && !server[next].data.sets.press);
+
+let refused = '';
+try {
+  store.importData('{"days":null}');
+} catch (err) {
+  refused = err.message;
+}
+ok('a file that is not a backup is refused and changes nothing', /Not a backup/.test(refused) && store.peekDay(next).sets.squat[0].w === 50);
 
 ok('different values are different', !store.sameRecord({ w: 1, r: 2 }, { w: 1, r: 3 }));
 ok('a missing field is a difference', !store.sameRecord({ w: 1 }, { w: 1, r: undefined }));
