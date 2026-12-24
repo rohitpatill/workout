@@ -11,6 +11,7 @@ import { PER_LABEL } from '../workout/loads.js';
 import { DEFAULT_PLAN } from '../workout/default-plan.js';
 import { activatePlan, createPlan, getPlan, updatePlan } from '../workout/plans.api.js';
 import { REST_CHOICES, WEEK, emptyPlan, finalise, focusOf, formatReps, loadOf, newItem, parseReps, problem, unitOf } from './plan-draft.js';
+import { dropUnsaved, keepUnsaved, unsavedFor } from './unsaved.js';
 import { SWITCH_WARNING } from './plans.view.js';
 
 const UNIT_LABEL = { kg: 'reps', reps: 'reps', sec: 'seconds', min: 'minutes' };
@@ -35,6 +36,34 @@ export function planEditorView(root, [mode, id]) {
   let loaded = mode === 'new';
   // Days whose focus line is still the automatic one, so it keeps following the exercises.
   const autoFocus = new Set();
+
+  // Unsaved work is kept on the device. `original` is what the editor opened with; kept work
+  // is only brought back if that has not changed since, for example on another device.
+  const route = mode === 'new' ? 'new' : `${mode}/${id}`;
+  let original = '';
+  let restored = false;
+  const contents = () => JSON.stringify({ name, plan });
+  const keep = () => {
+    if (!loaded || busy) return;
+    if (contents() === original) dropUnsaved(user()?.id, route);
+    else keepUnsaved(user()?.id, route, { name, plan, dow, auto: [...autoFocus], original });
+  };
+  const open = () => {
+    original = contents();
+    const kept = unsavedFor(user()?.id, route);
+    if (kept && kept.original === original) {
+      ({ name, plan, dow } = kept);
+      kept.auto.forEach((d) => autoFocus.add(d));
+      restored = true;
+    } else if (kept) dropUnsaved(user()?.id, route);
+  };
+  const discard = () => {
+    ({ name, plan } = JSON.parse(original));
+    dow = plan.days[0]?.dow ?? 1;
+    autoFocus.clear();
+    restored = false;
+    dropUnsaved(user()?.id, route);
+  };
 
   const day = () => plan.days.find((d) => d.dow === dow);
   const ensureDay = () => {
@@ -106,6 +135,7 @@ export function planEditorView(root, [mode, id]) {
     const d = day();
     root.innerHTML = `
       <header class="top with-back"><a class="back" href="#/plans" aria-label="Back to plans">${ICON.back}</a><div><div class="eyebrow">${mode === 'edit' ? 'Edit plan' : mode === 'copy' ? 'Customise a copy' : 'New plan'}</div><h1>Plan builder</h1></div></header>
+      ${restored ? '<div class="card note"><div class="row"><p>Your unsaved changes were brought back.</p><button class="btn ghost small" data-a="discard">Discard them</button></div></div>' : ''}
       <label class="q"><span class="qlabel">Plan name</span><input type="text" maxlength="60" data-plan="name" value="${esc(name)}" placeholder="For example: Upper lower split" /></label>
       <div class="chips">${WEEK.map(([n, short]) => `<button class="chip ${n === dow ? 'on' : ''} ${plan.days.some((x) => x.dow === n && x.items.length) ? 'now' : ''}" data-dow="${n}">${short}</button>`).join('')}</div>
       ${
@@ -153,6 +183,7 @@ export function planEditorView(root, [mode, id]) {
       day()[t.dataset.day] = t.value;
       if (t.dataset.day === 'focus') autoFocus.delete(dow);
     }
+    keep();
   };
 
   root.onchange = (e) => {
@@ -180,6 +211,7 @@ export function planEditorView(root, [mode, id]) {
       plan.loads[item.ex] = { ...base, kg };
       repaintKeepingScroll();
     }
+    keep();
   };
 
   const save = async () => {
@@ -196,6 +228,7 @@ export function planEditorView(root, [mode, id]) {
         const newId = await createPlan(user().id, { name: name.trim(), source: 'custom', data });
         if (confirm(`"${name.trim()}" is saved. Use it now?\n\n${SWITCH_WARNING}`)) await activatePlan(user().id, newId);
       }
+      dropUnsaved(user()?.id, route);
       location.hash = '#/plans';
     } catch (err) {
       busy = false;
@@ -216,7 +249,10 @@ export function planEditorView(root, [mode, id]) {
       picking = false;
     } else if (d.a === 'open-picker') picking = true;
     else if (d.a === 'close-picker') picking = false;
-    else if (d.a === 'save') return void save();
+    else if (d.a === 'discard') {
+      if (!confirm('Discard your unsaved changes to this plan?')) return;
+      discard();
+    } else if (d.a === 'save') return void save();
     else if (d.a === 'up' || d.a === 'down' || d.a === 'remove') {
       const items = day().items;
       const i = Number(t.closest('.item').dataset.i);
@@ -227,6 +263,7 @@ export function planEditorView(root, [mode, id]) {
       }
       refreshFocus();
     } else return;
+    keep();
     if (d.dow !== undefined || d.a === 'open-picker') paint();
     else repaintKeepingScroll();
   };
@@ -244,13 +281,14 @@ export function planEditorView(root, [mode, id]) {
         wasActive = mode === 'edit' && p.is_active;
         dow = plan.days[0]?.dow ?? 1;
         loaded = true;
+        open();
         paint();
       })
       .catch((err) => {
         message = `Could not open the plan: ${err.message}`;
         paint();
       });
-  }
+  } else open();
   paint();
 
   return () => {
