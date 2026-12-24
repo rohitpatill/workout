@@ -196,7 +196,7 @@ const setFigureForSheet = (kind) => {
   sheetFigure = kind;
 };
 
-const NOOP = { dispose() {}, setPlaying() {}, setSpeed() {}, resetView() {}, setView() {}, zoom() {}, setFull() {} };
+const NOOP = { hasGrip: () => false, dispose() {}, setPlaying() {}, setSpeed() {}, resetView() {}, setView() {}, zoom() {}, setFull() {} };
 
 export function createViewer(container, animKey, { highlight = [], onPhase } = {}) {
   const anim = ANIMS[animKey];
@@ -245,8 +245,12 @@ export function createViewer(container, animKey, { highlight = [], onPhase } = {
     controls.update();
   };
   // Preset angles around the exercise's own focus point, at its default distance.
+  // 'grip' is a close-up that stays on the hands as they move.
+  let follow = null;
   const setView = (name) => {
+    follow = name === 'grip' ? { at: null } : null;
     resetView();
+    if (follow) return;
     if (name === 'default') return;
     const t = controls.target;
     const d = camera.position.distanceTo(t);
@@ -254,6 +258,17 @@ export function createViewer(container, animKey, { highlight = [], onPhase } = {
     const n = Math.hypot(...dir);
     camera.position.set(t.x + (dir[0] / n) * d, t.y + (dir[1] / n) * d, t.z + (dir[2] / n) * d);
     controls.update();
+  };
+  const followHands = (pts) => {
+    if (!follow || !pts) return;
+    const a = stage.toWorld(pts.haA);
+    const b = stage.toWorld(pts.haB);
+    // Both hands when they work together, otherwise the near one.
+    const at = a.distanceTo(b) < 0.4 ? a.add(b).multiplyScalar(0.5) : a;
+    if (!follow.at) camera.position.copy(at).add(new THREE.Vector3(0.45, 0.24, 0.78));
+    else camera.position.add(at).sub(follow.at);
+    controls.target.copy(at);
+    follow.at = at.clone();
   };
   const zoom = (factor) => {
     const t = controls.target;
@@ -297,12 +312,14 @@ export function createViewer(container, animKey, { highlight = [], onPhase } = {
       lastPhase = phase;
       onPhase?.(phase);
     }
-    stage.apply(anim, t);
+    followHands(stage.apply(anim, t));
     controls.update();
     renderer.render(stage.scene, camera);
   });
 
   return {
+    // Whether the exercise has something in the hands (known once the figure has loaded).
+    hasGrip: () => Object.values(anim.fits ?? {}).some((f) => f.some((x) => x.l || x.r)),
     setPlaying(v) {
       playing = v;
     },

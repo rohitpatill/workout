@@ -96,7 +96,7 @@ export function exerciseView(root, [id], query) {
   const cueEl = root.querySelector('.cue');
   // The 3D engine is the largest part of the app, so it is downloaded only when an
   // exercise is opened. Until it arrives the controls act on this stand-in.
-  let viewer = { setPlaying() {}, setSpeed() {}, setView() {}, zoom() {}, setFull() {}, dispose() {} };
+  let viewer = { hasGrip: () => false, setPlaying() {}, setSpeed() {}, setView() {}, zoom() {}, setFull() {}, dispose() {} };
   let closed = false;
   import('../viewer3d/viewer.js').then(({ createViewer }) => {
     if (closed) return;
@@ -159,7 +159,7 @@ export function exerciseView(root, [id], query) {
   let speed = 1;
   let full = false;
   let viewIdx = 0;
-  const VIEWS = [['default', '3D'], ['front', 'Front'], ['side', 'Side'], ['back', 'Back'], ['top', 'Top']];
+  const VIEWS = [['default', '3D'], ['front', 'Front'], ['side', 'Side'], ['back', 'Back'], ['top', 'Top'], ['grip', 'Grip']];
   const viewerEl = root.querySelector('.viewer');
   const setFull = (v) => {
     full = v;
@@ -191,6 +191,8 @@ export function exerciseView(root, [id], query) {
       btn.textContent = speed === 1 ? '1×' : '½×';
     } else if (a === 'view') {
       viewIdx = (viewIdx + 1) % VIEWS.length;
+      // The hands close-up is only offered when they hold something.
+      if (VIEWS[viewIdx][0] === 'grip' && !viewer.hasGrip()) viewIdx = 0;
       viewer.setView(VIEWS[viewIdx][0]);
       btn.textContent = VIEWS[viewIdx][1];
     } else if (a === 'full') setFull(!full);
