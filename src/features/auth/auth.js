@@ -4,7 +4,7 @@
 //
 // Every write goes through a database function that checks who is calling (see
 // supabase/migrations); nothing here can grant access or admin rights by itself.
-import { cloud, cloudEnabled, callFunction } from '../../shared/cloud.js';
+import { cloud, cloudEnabled, callFunction, storedSession } from '../../shared/cloud.js';
 
 export const authEnabled = cloudEnabled;
 
@@ -18,6 +18,26 @@ export const currentProfile = () => profile;
 export const isAdmin = () => profile?.role === 'admin';
 /** Called whenever the signed-in user or their profile changes. */
 export const onAuthChange = (fn) => listeners.add(fn);
+
+// The person's own profile row, kept on the device so the app opens at once and with no
+// signal. Removed at sign-out.
+const PROFILE_KEY = 'forge.profile';
+function keepProfile() {
+  try {
+    if (profile) localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+    else localStorage.removeItem(PROFILE_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+}
+function keptProfile(userId) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PROFILE_KEY) ?? 'null');
+    return saved?.id === userId ? saved : null;
+  } catch {
+    return null;
+  }
+}
 
 // Where the signed-in user stands, in the order the app checks it.
 export const GATE = { SIGNED_OUT: 'signed-out', NO_PROFILE: 'no-profile', NOTICE: 'notice', NEW: 'new', PENDING: 'pending', REJECTED: 'rejected', OPEN: 'open' };
@@ -38,21 +58,50 @@ export async function refreshProfile() {
     return null;
   }
   const { data, error } = await cloud.from('profiles').select('*').eq('id', u.id).maybeSingle();
-  if (!error) profile = data;
+  if (!error) {
+    profile = data;
+    keepProfile();
+  }
   return profile;
+}
+
+/**
+ * Opens with the account kept on this device, without waiting for the network. True when
+ * that was possible, which needs an approved person who has used the app here before.
+ * Follow it with initAuth(), which checks with the server.
+ */
+export function openFromDevice() {
+  const saved = storedSession();
+  const kept = saved && keptProfile(saved.user.id);
+  if (!kept || new URLSearchParams(location.search).has('code')) return false;
+  session = saved;
+  profile = kept;
+  if (gate() === GATE.OPEN) return true;
+  session = profile = null;
+  return false;
 }
 
 export async function initAuth() {
   if (!cloud) return;
   const { data } = await cloud.auth.getSession();
-  session = data.session;
+  // With no signal an old sign-in cannot be renewed yet, and comes back empty although it is
+  // still kept here. That is not a sign-out.
+  session = data.session ?? storedSession();
+  if (session) profile ??= keptProfile(session.user.id);
+  else {
+    profile = null;
+    keepProfile();
+  }
   await refreshProfile();
   cloud.auth.onAuthStateChange((_event, next) => {
+    if (!next && storedSession()) return;
     const changed = next?.user?.id !== session?.user?.id;
     session = next;
     if (!changed) return;
     // Supabase asks that no other Supabase call runs inside this callback, so defer it.
     setTimeout(async () => {
+      profile = null;
+      keepProfile();
       await refreshProfile();
       notify();
     }, 0);
@@ -67,6 +116,7 @@ export const signOut = () => cloud.auth.signOut();
 // Runs a database function that returns the caller's updated profile.
 async function profileCall(fn, args) {
   profile = await callFunction(fn, args);
+  keepProfile();
   notify();
   return profile;
 }
@@ -82,5 +132,6 @@ export const NAME_MAX = 30;
  */
 export async function setDisplayName(name) {
   profile = await callFunction('set_display_name', { p_name: name });
+  keepProfile();
   return profile;
 }

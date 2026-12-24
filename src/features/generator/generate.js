@@ -1,6 +1,6 @@
 // Turns onboarding answers into a saved plan. Each user has at most one generated plan; it
 // is rebuilt in place when they ask for it. Original and custom plans are never touched.
-import { activatePlan, createPlan, savedPlans, updatePlan } from '../workout/plans.api.js';
+import { activatePlan, createPlan, loadPlans, plansFresh, savedPlans, updatePlan } from '../workout/plans.api.js';
 import { GENERATOR_VERSION, generateWorkout } from './workout-generator.js';
 
 export const GENERATED_NAME = 'Plan from my profile';
@@ -9,6 +9,9 @@ export const SWITCH_WARNING = 'Your workouts will follow this plan from today. E
 export const generatedPlan = () => savedPlans().find((p) => p.source === 'generated') ?? null;
 
 export async function saveGeneratedPlan(userId, answers, { activate = false } = {}) {
+  // Without the full list an existing generated plan could be missed and a second one made.
+  if (!plansFresh()) await loadPlans(userId);
+  if (!plansFresh()) throw new Error('Your plans could not be loaded. Check your connection and try again.');
   const data = generateWorkout(answers);
   const existing = generatedPlan();
   if (!existing) return createPlan(userId, { name: GENERATED_NAME, source: 'generated', data, activate });

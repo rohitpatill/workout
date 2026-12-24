@@ -6,6 +6,31 @@ import { cloud, cloudEnabled } from '../../shared/cloud.js';
 let answers;
 // True when loading failed (for example offline): the app opens rather than blocking.
 let unavailable = false;
+// Set once the answers have come from the server in this visit.
+let fresh = false;
+
+// The person's own answers, kept on the device so diet targets and starting weights are
+// right with no signal. Removed at sign-out.
+const KEY = 'forge.answers';
+function keep(userId) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ userId, answers }));
+  } catch {
+    /* storage unavailable */
+  }
+}
+/** Uses the answers remembered on this device. False when there are none for this person. */
+export function openKeptAnswers(userId) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+    if (saved?.userId !== userId || saved.answers === undefined) return false;
+    answers = saved.answers;
+    return true;
+  } catch {
+    return false;
+  }
+}
+export const answersFresh = () => fresh;
 
 export const onboardingEnabled = cloudEnabled;
 export const fitnessProfile = () => answers ?? null;
@@ -23,19 +48,30 @@ export async function loadFitnessProfile(userId) {
     return null;
   }
   const { data, error } = await cloud.from('fitness_profiles').select('*').eq('user_id', userId).maybeSingle();
-  unavailable = !!error;
-  if (!error) answers = data ? fromRow(data) : null;
+  unavailable = !!error && answers === undefined;
+  if (!error) {
+    answers = data ? fromRow(data) : null;
+    fresh = true;
+    keep(userId);
+  }
   return answers ?? null;
 }
 
 export function clearFitnessProfile() {
   answers = undefined;
   unavailable = false;
+  fresh = false;
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    /* storage unavailable */
+  }
 }
 
 export async function saveFitnessProfile(values, userId) {
   const { data, error } = await cloud.from('fitness_profiles').upsert(toRow(values, userId)).select().single();
   if (error) throw new Error(error.message);
   answers = fromRow(data);
+  keep(userId);
   return answers;
 }

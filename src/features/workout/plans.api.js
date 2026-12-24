@@ -8,6 +8,9 @@ import { setCurrentPlan } from './plan.js';
 // apart from the version number of the rules that built it)
 let list;
 let unavailable = false;
+// True while the list is only the active plan remembered on this device. Anything that
+// creates or changes plans must wait for the full list (see plansFresh).
+let partial = false;
 
 const cacheKey = (userId) => `forge.plan.${userId}`;
 const readCache = (userId) => {
@@ -28,6 +31,8 @@ const writeCache = (userId, plan) => {
 
 /** 'off' (no accounts: built-in plan) | 'unknown' (not loaded) | 'ready' */
 export const plansState = () => (!cloudEnabled ? 'off' : list === undefined && !unavailable ? 'unknown' : 'ready');
+/** True once the account's full list of plans has come from the server. */
+export const plansFresh = () => list !== undefined && !partial;
 export const savedPlans = () => list ?? [];
 export const activePlanInfo = () => savedPlans().find((p) => p.is_active) ?? null;
 
@@ -39,6 +44,17 @@ export function useBuiltInPlan() {
   setCurrentPlan(DEFAULT_PLAN);
 }
 
+/** Shows the active plan remembered on this device. False when there is none. */
+export function openKeptPlan(userId) {
+  const kept = readCache(userId);
+  if (!kept?.data) return false;
+  const { data, ...info } = kept;
+  list = [{ ...info, is_active: true, version: data.version ?? 1 }];
+  partial = true;
+  setCurrentPlan(data);
+  return true;
+}
+
 export async function loadPlans(userId) {
   const { data, error } = await cloud.from('plans').select('id, name, source, is_active, data, updated_at').eq('user_id', userId).order('created_at');
   unavailable = !!error;
@@ -48,6 +64,7 @@ export async function loadPlans(userId) {
     return;
   }
   const active = data.find((p) => p.is_active) ?? null;
+  partial = false;
   list = data.map(({ data: plan, ...info }) => ({ ...info, version: plan?.version ?? 1 }));
   writeCache(userId, active);
   setCurrentPlan(active?.data ?? null);
@@ -56,6 +73,7 @@ export async function loadPlans(userId) {
 export function clearPlans() {
   list = undefined;
   unavailable = false;
+  partial = false;
   setCurrentPlan(null);
 }
 

@@ -4,12 +4,12 @@ import { ICON } from '../shared/ui.js';
 import { mountTimer } from '../shared/timer.js';
 import { mountToast } from '../shared/toast.js';
 import { dateKey, useAccount } from '../shared/store.js';
-import { GATE, gate, initAuth, onAuthChange, user } from '../features/auth/auth.js';
+import { GATE, gate, initAuth, onAuthChange, openFromDevice, user } from '../features/auth/auth.js';
 import { loginView } from '../features/auth/login.view.js';
 import { gateView } from '../features/auth/gate.view.js';
-import { clearFitnessProfile, loadFitnessProfile, onboardingState } from '../features/onboarding/onboarding.api.js';
+import { answersFresh, clearFitnessProfile, loadFitnessProfile, onboardingState, openKeptAnswers } from '../features/onboarding/onboarding.api.js';
 import { onboardingView } from '../features/onboarding/onboarding.view.js';
-import { clearPlans, loadPlans, plansState, useBuiltInPlan } from '../features/workout/plans.api.js';
+import { activePlanInfo, clearPlans, loadPlans, openKeptPlan, plansFresh, plansState, useBuiltInPlan } from '../features/workout/plans.api.js';
 import { hasPlan, setOutsideLoad } from '../features/workout/plan.js';
 import { scaledLoad } from '../features/generator/workout-generator.js';
 import { saveGeneratedPlan, upgradeGeneratedPlan } from '../features/generator/generate.js';
@@ -32,8 +32,20 @@ let cleanup = null;
 // The user whose logs are being synced in the background, if any.
 let syncingFor = null;
 let upgradedFor = null;
+// While the account is being checked after opening from the device.
+let confirming = null;
 // The date the current screen was drawn for.
 let drawnOn = dateKey();
+
+// A plan built from the profile by older rules is rebuilt once, in the background. It waits
+// for the account's full list of plans; custom and original plans are never touched.
+function upgradePlan() {
+  if (!user() || !plansFresh() || !answersFresh() || upgradedFor === user().id) return;
+  upgradedFor = user().id;
+  upgradeGeneratedPlan(upgradedFor, fitnessProfile())
+    .then((rebuilt) => rebuilt && redraw())
+    .catch((err) => console.error('Could not update the plan', err));
+}
 
 function route() {
   const [path, qs = ''] = (location.hash.slice(1) || '/').split('?');
@@ -68,6 +80,13 @@ function route() {
     loadPlans(user().id).finally(route);
     return;
   }
+  // Screens that change plans need the account's full list, not just the remembered plan.
+  if (confirming && /^\/(plans|profile)/.test(path)) {
+    app.classList.add('locked');
+    view.innerHTML = '<p class="muted loading">Loading…</p>';
+    confirming.finally(route);
+    return;
+  }
   // The onboarding questions are what a plan gets built from, so they are only required of
   // someone who has no plan yet. Anyone can still fill them in later from the Progress tab.
   const onboarding = onboardingState();
@@ -95,13 +114,7 @@ function route() {
   setDefaultFigure(fitnessProfile()?.sex);
   // Starting weights for an exercise swapped in for the day, scaled to the person.
   setOutsideLoad(fitnessProfile() ? (exId) => scaledLoad(exId, fitnessProfile()) : null);
-  // A plan built from the profile by older rules is rebuilt once, in the background.
-  if (user() && upgradedFor !== user().id) {
-    upgradedFor = user().id;
-    upgradeGeneratedPlan(upgradedFor, fitnessProfile())
-      .then((rebuilt) => rebuilt && route())
-      .catch((err) => console.error('Could not update the plan', err));
-  }
+  upgradePlan();
   // Logs sync in the background once the person is in; the screens never wait for it.
   if (user() && syncingFor !== user().id) {
     syncingFor = user().id;
@@ -131,6 +144,11 @@ function refresh() {
     cleanup.refresh();
     return;
   }
+  redraw();
+}
+
+function redraw() {
+  if (busy()) return;
   const y = window.scrollY;
   route();
   window.scrollTo(0, y);
@@ -145,29 +163,65 @@ function checkDate() {
 // Start-up: restore the session (if accounts are on), point storage at that account's
 // data, then draw. Signing in or out later repeats the last two steps.
 async function start() {
+  // Someone who has used the app on this device sees it at once, from what is kept here;
+  // the account is then checked with the server in the background.
+  const quick = openFromDevice() && openKeptPlan(user().id) && openKeptAnswers(user().id);
+  if (quick) {
+    useAccount(user().id);
+    listen();
+    const id = user().id;
+    confirming = confirmAccount(id).catch((err) => console.error('Could not check the account', err)).finally(() => (confirming = null));
+    route();
+    return;
+  }
+  clearPlans();
   await initAuth();
+  if (!user()) clearFitnessProfile();
   useAccount(user()?.id ?? null);
-  onAuthChange(() => {
-    useAccount(user()?.id ?? null);
-    clearPlans();
-    upgradedFor = null;
-    if (!user()) clearFitnessProfile();
-    if (user()?.id !== syncingFor) {
-      syncingFor = null;
-      stopSync();
-    }
-    // A shared card stays on screen whoever is signed in.
-    if (location.hash.startsWith('#/s/')) route();
-    else if (location.hash && location.hash !== '#/') location.hash = '#/';
-    else route();
-  });
+  listen();
+  route();
+}
+
+// After opening from the device: has anything changed on the server since? The screen is
+// only touched if it has. With no signal, everything simply stays as it is.
+async function confirmAccount(id) {
+  await initAuth();
+  if (user()?.id !== id || gate() !== GATE.OPEN) {
+    leave();
+    return;
+  }
+  const seen = () => JSON.stringify([activePlanInfo()?.id, activePlanInfo()?.updated_at, fitnessProfile()]);
+  const before = seen();
+  await Promise.all([loadPlans(id), loadFitnessProfile(id)]);
+  if (user()?.id !== id) return;
+  if (seen() !== before) redraw();
+  upgradePlan();
+}
+
+// The account on screen is no longer the one signed in, or no longer has access.
+function leave() {
+  useAccount(user()?.id ?? null);
+  clearPlans();
+  upgradedFor = null;
+  if (!user()) clearFitnessProfile();
+  if (user()?.id !== syncingFor) {
+    syncingFor = null;
+    stopSync();
+  }
+  // A shared card stays on screen whoever is signed in.
+  if (location.hash.startsWith('#/s/')) route();
+  else if (location.hash && location.hash !== '#/') location.hash = '#/';
+  else route();
+}
+
+function listen() {
+  onAuthChange(leave);
   // When another device's changes arrive, show them, unless the person is typing.
   onDownloaded(refresh);
   window.addEventListener('hashchange', route);
   document.addEventListener('visibilitychange', checkDate);
   window.addEventListener('pageshow', checkDate);
   setInterval(checkDate, 60000);
-  route();
 }
 start();
 startOffline();
