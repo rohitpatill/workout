@@ -38,5 +38,20 @@ export async function install() {
 
 export function startOffline() {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
-  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+  const register = () =>
+    navigator.serviceWorker
+      .register('/sw.js')
+      .then((reg) => {
+        // An installed app can stay open for days: look for a new version on coming back to
+        // it, at most once an hour. It is used the next time the app is opened.
+        let checked = Date.now();
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState !== 'visible' || Date.now() - checked < 3600000) return;
+          checked = Date.now();
+          reg.update().catch(() => {});
+        });
+      })
+      .catch(() => {});
+  if (document.readyState === 'complete') register();
+  else window.addEventListener('load', register);
 }

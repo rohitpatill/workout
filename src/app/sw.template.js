@@ -30,18 +30,16 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
-  // Opening the app: the newest page when online, the saved one when not.
+  // Opening the app: the saved page at once, so a weak signal never leaves a blank screen.
+  // It belongs to this same version, like the files it asks for. The browser looks for a new
+  // version of this script each time the app is opened, and that brings the next page.
   if (req.mode === 'navigate') {
+    if (new URL(req.url).pathname !== '/') return;
     e.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE).then((cache) => cache.put('/', copy));
-          }
-          return res;
-        })
-        .catch(() => caches.match('/', { ignoreVary: true })),
+      caches
+        .open(CACHE)
+        .then((cache) => cache.match('/', { ignoreVary: true }))
+        .then((hit) => hit ?? fetch(req)),
     );
     return;
   }
