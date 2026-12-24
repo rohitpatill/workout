@@ -239,8 +239,16 @@ export function exerciseView(root, [id], query) {
     save();
   };
 
+  // A number still being typed is saved if the phone hides or closes the app.
+  const keepTyped = () => {
+    const input = document.activeElement;
+    if (document.visibilityState === 'hidden' && input?.matches?.('.set input') && root.contains(input) && input.value) root.onchange({ target: input });
+  };
+  document.addEventListener('visibilitychange', keepTyped);
+
   const cleanup = () => {
     closed = true;
+    document.removeEventListener('visibilitychange', keepTyped);
     keepAwake(false);
     document.body.classList.remove('noscroll');
     viewer.dispose();

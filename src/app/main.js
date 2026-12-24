@@ -17,6 +17,7 @@ import { fitnessProfile } from '../features/onboarding/onboarding.api.js';
 import { setDefaultFigure } from '../features/viewer3d/figure-setting.js';
 import { onDownloaded, startSync, stopSync } from '../shared/sync.js';
 import { ROUTES, TABS } from './routes.js';
+import { resume } from './resume.js';
 import { shareView } from '../features/share/share.view.js';
 import { startOffline } from '../shared/install.js';
 
@@ -163,6 +164,7 @@ function checkDate() {
 // Start-up: restore the session (if accounts are on), point storage at that account's
 // data, then draw. Signing in or out later repeats the last two steps.
 async function start() {
+  const y = resume();
   // Someone who has used the app on this device sees it at once, from what is kept here;
   // the account is then checked with the server in the background.
   const quick = openFromDevice() && openKeptPlan(user().id) && openKeptAnswers(user().id);
@@ -172,6 +174,7 @@ async function start() {
     const id = user().id;
     confirming = confirmAccount(id).catch((err) => console.error('Could not check the account', err)).finally(() => (confirming = null));
     route();
+    window.scrollTo(0, y);
     return;
   }
   clearPlans();
@@ -180,6 +183,7 @@ async function start() {
   useAccount(user()?.id ?? null);
   listen();
   route();
+  window.scrollTo(0, y);
 }
 
 // After opening from the device: has anything changed on the server since? The screen is

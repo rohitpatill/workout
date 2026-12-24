@@ -38,6 +38,16 @@ function bookBeeps(seconds) {
     /* no sound on this device */
   }
 }
+// The running rest is noted on the device, so it carries on if the phone closes the app.
+const KEY = 'forge.rest';
+function note() {
+  try {
+    if (tick) localStorage.setItem(KEY, JSON.stringify({ endsAt, total }));
+    else localStorage.removeItem(KEY);
+  } catch {
+    /* storage unavailable */
+  }
+}
 let endsAt = 0;
 let total = 0;
 let tick = null;
@@ -62,6 +72,7 @@ function paint() {
 function finish(buzz) {
   clearInterval(tick);
   tick = null;
+  note();
   if (!buzz) {
     cancelBeeps();
     el.hidden = true;
@@ -75,17 +86,36 @@ function finish(buzz) {
   }, 2500);
 }
 
-export function startRest(seconds) {
-  if (!seconds) return;
-  total = seconds;
-  endsAt = Date.now() + seconds * 1000;
+function run() {
   el.hidden = false;
   el.classList.remove('rest-done');
   el.querySelector('.rest-label').textContent = 'Rest';
   clearInterval(tick);
   tick = setInterval(paint, 250);
-  bookBeeps(seconds);
+  note();
   paint();
+}
+
+export function startRest(seconds) {
+  if (!seconds) return;
+  total = seconds;
+  endsAt = Date.now() + seconds * 1000;
+  bookBeeps(seconds);
+  run();
+}
+
+// Picks up a rest that was running when the app was closed.
+function resumeRest() {
+  try {
+    const kept = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+    if (!kept || !(kept.endsAt > Date.now()) || kept.endsAt - Date.now() > 3600000) return;
+    ({ endsAt, total } = kept);
+    run();
+    // Browsers allow sound only after a touch, so the beeps are booked at the first one.
+    window.addEventListener('pointerdown', () => tick && bookBeeps((endsAt - Date.now()) / 1000), { once: true });
+  } catch {
+    /* nothing to pick up */
+  }
 }
 
 el.addEventListener('click', (e) => {
@@ -93,9 +123,13 @@ el.addEventListener('click', (e) => {
   if (t === 'add' && tick) {
     endsAt += 15000;
     total += 15;
+    note();
     bookBeeps((endsAt - Date.now()) / 1000);
     paint();
   } else if (t === 'skip') finish(false);
 });
 
-export const mountTimer = (parent) => parent.appendChild(el);
+export function mountTimer(parent) {
+  parent.appendChild(el);
+  resumeRest();
+}
