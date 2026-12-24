@@ -2,7 +2,7 @@ import { videoUrl } from './exercises.js';
 import { backNoteTitle, exerciseInfo } from './exercise-info.js';
 import { warmup, dayById } from '../workout/plan.js';
 import { itemsOn, setSwap, swapChoices, swapsOn } from '../workout/swap.data.js';
-import { allDays, dateKey, dayLog, peekDay, lastSets, save, trainedDates } from '../../shared/store.js';
+import { allDays, dateKey, dayLog, peekDay, lastSessions, save, trainedDates } from '../../shared/store.js';
 import { startRest } from '../../shared/timer.js';
 import { toast } from '../../shared/toast.js';
 import { keepAwake } from '../../shared/awake.js';
@@ -42,7 +42,8 @@ export function exerciseView(root, [id], query) {
   const canSwap = choices.length > 0 || !!item.from;
   const unit = ex.unit ?? 'kg';
   const fields = FIELDS[unit];
-  const last = lastSets(id, date);
+  const sessions = lastSessions(id, date, 2);
+  const last = sessions[0] ?? null;
 
   root.innerHTML = `
     <header class="top with-back"><button class="back" data-a="back" aria-label="Back">${ICON.back}</button><div><div class="eyebrow">${esc(ex.muscles)}</div><h1>${esc(ex.name)}</h1></div></header>
@@ -129,7 +130,7 @@ export function exerciseView(root, [id], query) {
   const paintLogger = () => {
     const saved = peekDay(date)?.sets?.[id] ?? [];
     const n = rows();
-    const plan = coach(id, item, last, saved, n);
+    const plan = coach(id, item, sessions, saved, n, date);
     const range = repRange(item.reps);
     let current = saved.findIndex((s) => !s?.done);
     if (current < 0) current = saved.length;
@@ -138,7 +139,7 @@ export function exerciseView(root, [id], query) {
       ${plan.header ? `<p class="coach">${esc(plan.header)}</p>` : ''}
       ${Array.from({ length: n }, (_, i) => {
         const s = saved[i] ?? {};
-        const ph = (key) => (key === 'w' ? (plan.sets[i]?.w ?? '') : ghost(i, key) || (unit === 'kg' && range ? (range[0] === range[1] ? range[0] : `${range[0]}–${range[1]}`) : ''));
+        const ph = (key) => (key === 'w' ? (plan.sets[i]?.w ?? '') : plan.sets[i]?.r || ghost(i, key) || (unit === 'kg' && range ? (range[0] === range[1] ? range[0] : `${range[0]}–${range[1]}`) : ''));
         const hint = i === current && i < n ? plan.sets[i]?.hint : '';
         return `${hint ? `<p class="hint">${esc(hint)}</p>` : ''}<div class="set ${s.done ? 'done' : ''}" data-i="${i}">
           <span class="setn">${i + 1}</span>

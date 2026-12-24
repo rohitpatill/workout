@@ -1,6 +1,8 @@
 // Weight suggestions: what to load today, and whether to go up, stay or drop after each set.
 // The method is double progression: keep one weight until every set reaches the top of the
-// rep range, then add the smallest jump.
+// rep range, then add the smallest jump. A target of one number ("10") has no range to climb,
+// so it has to be reached in two sessions before the weight goes up. After a break the
+// weight is held or brought down, never raised.
 import { PER_LABEL } from './loads.js';
 import { loadFor } from './plan.js';
 
@@ -21,38 +23,63 @@ export function loadLabel(exId, last) {
   return `${fmt(load.kg[0])}–${fmt(load.kg[1])} ${PER_LABEL[load.per]}`;
 }
 
-// Returns { header, sets: [{ w, hint }] } where w is the suggested weight for that set as a
-// string (a single number, or a range on the very first session) and hint explains a change.
-export function coach(exId, item, last, saved, rows) {
+// How far to bring the weight down after this many days without the exercise.
+const BREAKS = [
+  [90, 0.25],
+  [28, 0.1],
+  [14, 0],
+];
+const daysBetween = (from, to) => Math.round((Date.parse(`${to}T00:00Z`) - Date.parse(`${from}T00:00Z`)) / 86400000);
+
+/**
+ * What to load and aim for today.
+ *   sessions  earlier sessions of the exercise, newest first ([{ date, sets }]); two are enough
+ *   saved     the sets already recorded today
+ *   today     today's date key, to notice a long break
+ * Returns { header, sets: [{ w, r, hint }] }: w is the suggested weight for that set as a
+ * string (a single number, or a range on the very first session), r the reps to aim for at
+ * that weight ('' when there is nothing to go on), and hint explains a change.
+ */
+export function coach(exId, item, sessions, saved, rows, today) {
   const load = loadFor(exId);
   if (!load) return { header: '', sets: [] };
-  if (!load.kg) return { header: load.note ?? '', sets: Array.from({ length: rows }, () => ({ w: '', hint: '' })) };
+  if (!load.kg) return { header: load.note ?? '', sets: Array.from({ length: rows }, () => ({ w: '', r: '', hint: '' })) };
 
   const range = repRange(item.reps);
   const [lo, hi] = range ?? [0, Infinity];
   const unit = PER_LABEL[load.per];
   const step = load.step;
-  const done = last?.sets.filter((s) => s.w != null) ?? [];
+  const lower = (w, by) => Math.max(Math.min(w, step), w - by);
+  const [last, earlier] = (sessions ?? []).map((s) => s.sets.filter((x) => x.w != null));
+  const gap = last?.length && today ? daysBetween(sessions[0].date, today) : 0;
+  const cut = BREAKS.find(([days]) => gap >= days);
+  // Every planned set done at the working weight or more, each with at least `reps` reps.
+  const reached = (sets, w, reps) => !!range && sets?.length >= item.sets && sets.every((s) => s.w >= w && s.r != null && s.r >= reps);
   let base;
   let header;
 
-  if (!done.length) {
+  if (!last?.length) {
     base = `${fmt(load.kg[0])}–${fmt(load.kg[1])}`;
     header = `First session: start with ${base} ${unit}. Pick a weight that leaves about 3 reps in reserve.`;
   } else {
-    const w0 = done[0].w;
-    const reps = done.map((s) => s.r).filter((r) => r != null);
-    const allTop = range && reps.length >= item.sets && reps.every((r) => r >= hi);
-    const short = range && reps.some((r) => r < lo);
-    if (load.hold) {
+    const w0 = last[0].w;
+    const first = last[0].r;
+    const sameBefore = earlier?.[0]?.w === w0;
+    if (cut) {
+      base = fmt(cut[1] ? lower(w0, Math.ceil((w0 * cut[1]) / step) * step) : w0);
+      header = `It has been ${gap} days since you did this. ${Number(base) < w0 ? 'Ease back in' : 'Start again'} with ${base} ${unit} and build up from there.`;
+    } else if (load.hold) {
       base = fmt(w0);
       header = `Last time: ${base} ${unit}.`;
-    } else if (allTop) {
-      base = fmt(w0 + step);
-      header = `You reached ${hi} reps on every set last time. Go up to ${base} ${unit}.`;
-    } else if (short) {
-      base = fmt(reps[0] < lo ? Math.max(0, w0 - step) : w0);
-      header = `Some sets fell short of ${lo} reps last time. Use ${base} ${unit} and aim for ${lo} or more on every set.`;
+    } else if (reached(last, w0, hi)) {
+      const ready = lo < hi || reached(last, w0, hi + 2) || (sameBefore && reached(earlier, w0, hi));
+      base = fmt(ready ? w0 + step : w0);
+      header = ready ? `You reached ${hi} reps on every set${lo < hi || !sameBefore ? ' last time' : ' two sessions in a row'}. Go up to ${base} ${unit}.` : `You reached ${hi} reps on every set. Do it once more with ${base} ${unit}, then go up.`;
+    } else if (range && last.some((s) => s.r != null && s.r < lo)) {
+      // One rep short is an ordinary off day. Clearly short, or short twice, is too heavy.
+      const tooHeavy = first != null && (first < lo - 1 || (first < lo && sameBefore && earlier[0].r != null && earlier[0].r < lo));
+      base = fmt(tooHeavy ? lower(w0, step) : w0);
+      header = `Some sets fell short of ${lo} reps last time. ${tooHeavy ? 'Use' : 'Stay at'} ${base} ${unit} and aim for ${lo} or more on every set.`;
     } else {
       base = fmt(w0);
       header = `Same weight as last time: ${base} ${unit}. Try to add a rep to each set.`;
@@ -73,15 +100,22 @@ export function coach(exId, item, last, saved, rows) {
         if (prev.r >= hi + 2) {
           w = fmt(prev.w + step);
           hint = `Set ${i} was easy (${prev.r} reps). Go up to ${w} kg.`;
+        } else if (prev.r < lo - 1) {
+          w = fmt(lower(prev.w, step));
+          hint = `Set ${i} fell short (${prev.r} reps). ${Number(w) < prev.w ? 'Drop to' : 'Stay at'} ${w} kg.`;
         } else if (prev.r < lo) {
-          w = fmt(Math.max(0, prev.w - step));
-          hint = `Set ${i} fell short (${prev.r} reps). Drop to ${w} kg.`;
+          hint = `Set ${i} was one rep short. Stay at ${w} kg.`;
         } else {
           hint = `Set ${i} was on target. Stay at ${w} kg.`;
         }
       }
     }
-    sets.push({ w, hint });
+    // Last time's reps only carry over at last time's weight. At a new weight, or after a
+    // break, the aim is the bottom of the range.
+    const then = last?.[Math.min(i, last.length - 1)];
+    let r = '';
+    if (range && then) r = cut || Number(w) !== then.w ? lo : then.r != null ? Math.min(then.r, hi) : '';
+    sets.push({ w, r, hint });
   }
   return { header, sets };
 }

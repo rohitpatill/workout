@@ -90,18 +90,21 @@ export const peekDay = (date) => state.days[date];
 /** Every day's record, for reading only (stats). */
 export const allDays = () => state.days;
 
-// Most recent earlier session of an exercise that has at least one completed set.
-export function lastSets(exId, before = dateKey()) {
+// The most recent earlier sessions of an exercise that have at least one completed set,
+// newest first.
+export function lastSessions(exId, before = dateKey(), count = 1) {
+  const found = [];
   const dates = Object.keys(state.days)
     .filter((d) => d < before)
     .sort()
     .reverse();
   for (const d of dates) {
     const sets = state.days[d].sets?.[exId]?.filter((s) => s.done);
-    if (sets?.length) return { date: d, sets };
+    if (sets?.length && found.push({ date: d, sets }) >= count) break;
   }
-  return null;
+  return found;
 }
+export const lastSets = (exId, before) => lastSessions(exId, before)[0] ?? null;
 
 export const doneCount = (date, exId) => state.days[date]?.sets?.[exId]?.filter((s) => s.done).length ?? 0;
 
