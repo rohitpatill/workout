@@ -71,8 +71,8 @@ export function shareView(root, code, { signedIn = false } = {}) {
  * The phone's share sheet is used where the browser has one; otherwise the message is
  * copied. Returns a short message to show the person, or '' when the share sheet took over.
  */
-export async function shareRecap({ name, recap, load, nameOf, unitOf }) {
-  const card = decodeCard(encodeCard({ name, recap, load, nameOf, unitOf }));
+export async function shareRecap({ name, recap, load, nameOf, valueOf }) {
+  const card = decodeCard(encodeCard({ name, recap, load, nameOf, valueOf }));
   if (!card) return 'There is nothing to share for this day yet.';
   const count = (n, word) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
   const totals = [count(card.sets, 'set'), count(card.exercises, 'exercise'), card.volume ? `${card.volume.toLocaleString()} kg lifted` : ''].filter(Boolean).join(', ');

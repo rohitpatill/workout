@@ -1,6 +1,7 @@
 import { targets } from '../diet/diet.js';
 import { days } from '../workout/plan.js';
-import { dateKey, body, addBody, removeBody, trainedDates } from '../../shared/store.js';
+import { dateKey, body, addBody, removeBody } from '../../shared/store.js';
+import { trainedDates } from '../analytics/analytics.data.js';
 import { ICON, fmtShort } from '../../shared/ui.js';
 
 function chart(entries) {

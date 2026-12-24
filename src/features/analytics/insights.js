@@ -7,7 +7,7 @@
 //   body   weigh-ins ([{ d: 'YYYY-MM-DD', w: kg }])
 //   meals  the diet's meals ([{ id, kcal, p }]); a meal counts when log.meals[id] is set
 //   hlOf   (exId) => the muscle regions an exercise works, the main one first
-import { doneSets, exerciseHistory, parseKey, toKey, weekOf } from './analytics.js';
+import { beats, bestOf, doneSets, exerciseHistory, parseKey, toKey, weekOf } from './analytics.js';
 
 export const addDays = (dateKey, n) => {
   const d = parseKey(dateKey);
@@ -112,8 +112,9 @@ export function bestsBetween(days, from, to) {
     const { measure, points } = exerciseHistory(days, ex);
     let best = null;
     for (const p of points) {
-      if (best !== null && p.value > best && p.date >= from && p.date <= to) out.push({ ex, date: p.date, value: p.value, before: best, measure });
-      if (best === null || p.value > best) best = p.value;
+      if (best && !beats(p, best)) continue;
+      if (best && p.date >= from && p.date <= to) out.push({ ex, date: p.date, value: p.value, before: best.value, measure, topR: p.topR, beforeR: best.topR });
+      best = p;
     }
   }
   return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.ex < b.ex ? -1 : 1));
@@ -188,7 +189,7 @@ export function sessionRecap(days, date) {
     const now = points.find((p) => p.date === date);
     const earlier = points.filter((p) => p.date < date);
     const prev = earlier.at(-1) ?? null;
-    const bestBefore = earlier.length ? Math.max(...earlier.map((p) => p.value)) : null;
+    const bestBefore = bestOf(earlier);
     return {
       ex,
       sets: sets.length,
@@ -198,8 +199,9 @@ export function sessionRecap(days, date) {
       topR: now.topR,
       prev: prev ? { date: prev.date, value: prev.value, topR: prev.topR } : null,
       change: prev ? round1(now.value - prev.value) : null,
-      best: bestBefore !== null && now.value > bestBefore,
-      before: bestBefore,
+      best: !!bestBefore && beats(now, bestBefore),
+      before: bestBefore?.value ?? null,
+      beforeR: bestBefore?.topR ?? null,
     };
   });
   const mine = new Set(exercises.map((e) => e.ex));

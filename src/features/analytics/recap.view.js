@@ -1,8 +1,8 @@
 // The workout recap (#/recap or #/recap/YYYY-MM-DD): one session looked back on. Shown
 // after the last exercise of a workout and from any trained day in the calendar.
-import { allDays, dateKey } from '../../shared/store.js';
+import { dateKey } from '../../shared/store.js';
 import { ICON, esc, fmtShort } from '../../shared/ui.js';
-import { hlOf, nameOf, unitOf } from './analytics.data.js';
+import { bestLabel, hlOf, nameOf, trainingDays, unitOf } from './analytics.data.js';
 import { bodyMapHtml, mountBodyMap } from './bodymap.js';
 import { muscleLoad, sessionRecap } from './insights.js';
 import { shareRecap } from '../share/share.view.js';
@@ -60,7 +60,7 @@ function exerciseRow(e) {
 
 export function recapView(root, [date = dateKey()]) {
   const today = dateKey();
-  const days = allDays();
+  const days = trainingDays();
   const r = sessionRecap(days, date);
   const back = `<a class="back" href="${date === today ? '#/' : '#/stats'}" aria-label="Back">${ICON.back}</a>`;
   if (!r) {
@@ -73,6 +73,8 @@ export function recapView(root, [date = dateKey()]) {
   const volumeChange = r.last && r.volume && r.last.volume ? r.volume - r.last.volume : null;
   const compare = !r.last
     ? 'Your first session with these exercises. Next time you will see how it compares.'
+    : date === today && r.sets < r.last.sets
+      ? `Last similar session (${fmtShort(r.last.date)}): ${r.last.volume ? `${num(r.last.volume)} kg in ` : ''}${r.last.sets} sets. You are at ${r.sets} so far.`
     : volumeChange === null
       ? `Last similar session was on ${fmtShort(r.last.date)}: ${r.last.sets} sets.`
       : `Last similar session (${fmtShort(r.last.date)}): ${num(r.last.volume)} kg in ${r.last.sets} sets. ${volumeChange === 0 ? 'The same total this time.' : `${volumeChange > 0 ? 'Up' : 'Down'} ${num(Math.abs(volumeChange))} kg this time.`}`;
@@ -94,7 +96,7 @@ export function recapView(root, [date = dateKey()]) {
     ${
       bests.length
         ? `<div class="card best-card"><h3>${bests.length} new best${bests.length === 1 ? '' : 's'}</h3>
-            ${bests.map((e) => `<div class="row"><span>${esc(nameOf(e.ex))}</span><b>${e.value} ${e.measure === 'kg' ? 'kg' : unitOf(e.ex)}<span class="small muted"> from ${e.before}</span></b></div>`).join('')}
+            ${bests.map((e) => `<div class="row"><span>${esc(nameOf(e.ex))}</span><b>${bestLabel(e)[0]}<span class="small muted"> from ${bestLabel(e)[1]}</span></b></div>`).join('')}
           </div>`
         : ''
     }
@@ -108,7 +110,7 @@ export function recapView(root, [date = dateKey()]) {
   root.onclick = async (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (a === 'share') {
-      const message = await shareRecap({ name: cardName(), recap: r, load, nameOf, unitOf });
+      const message = await shareRecap({ name: cardName(), recap: r, load, nameOf, valueOf: (b) => bestLabel(b)[0] });
       if (message) toast(message, 5000);
     } else if (a === 'map-front') map.view('front');
     else if (a === 'map-back') map.view('back');

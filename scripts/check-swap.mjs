@@ -62,7 +62,7 @@ check(applySwaps(items, {})[0] === items[0], 'no swaps should return the same it
 
 // 4. Shared card: what goes in comes out, and anything else is refused or cut down.
 const recap = { date: '2026-12-14', sets: 22, volume: 5432.4, exercises: [{ ex: 'a', best: true, value: 85, measure: 'kg' }, { ex: 'b', best: false, value: 10, measure: 'reps' }, { ex: 'c', best: true, value: 45, measure: 'reps' }] };
-const code = encodeCard({ name: 'Asha', recap, load: { chest: 8, arms: 4, legs: 0 }, nameOf: (e) => ({ a: 'Incline press', c: 'Plank' })[e], unitOf: () => 'sec' });
+const code = encodeCard({ name: 'Asha', recap, load: { chest: 8, arms: 4, legs: 0 }, nameOf: (e) => ({ a: 'Incline press', c: 'Plank' })[e], valueOf: (b) => `${b.value} ${b.measure === 'kg' ? 'kg' : 'sec'}` });
 const card = decodeCard(code);
 check(/^[\w-]+$/.test(code), 'link code has characters that need escaping');
 check(card.name === 'Asha' && card.date === '2026-12-14' && card.sets === 22 && card.exercises === 3 && card.volume === 5432, 'card totals changed in the link');

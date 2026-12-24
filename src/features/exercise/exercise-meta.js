@@ -152,6 +152,9 @@ export const LOWER_BODY_ROLES = ['squat', 'single_leg', 'quad_iso', 'hamstring',
 /** Exercise ids that have the given role, in the order they are listed above. */
 export const exercisesWithRole = (role) => Object.keys(TRAITS).filter((id) => TRAITS[id].role === role);
 
+/** False for stretches and mobility moves: good to do, but not a workout in themselves. */
+export const isTraining = (exId) => !['stretch', 'mobility'].includes(TRAITS[exId]?.role);
+
 // Every exercise must be in exactly one group, or it could never be added to a plan.
 if (import.meta.env?.DEV) {
   const grouped = GROUPS.flatMap((g) => g[2]);

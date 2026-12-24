@@ -2,8 +2,8 @@
 // calendar, then how often, how much and how strong over time. All numbers come from
 // analytics.js and insights.js; this file only draws them.
 import { ICON, bar, esc, fmtShort } from '../../shared/ui.js';
-import { exerciseHistory, exercisesLogged, recentBests, summary, weekOf, weekly } from './analytics.js';
-import { hlOf, nameOf, statsContext, unitOf } from './analytics.data.js';
+import { exerciseHistory, exercisesLogged, recentBests, summary, weekGoal, weekOf, weekly } from './analytics.js';
+import { bestLabel, hlOf, nameOf, statsContext, unitOf } from './analytics.data.js';
 import { bodyMapHtml, mountBodyMap } from './bodymap.js';
 import { addDays, dayDetail, insights, monthGrid, muscleLoad, weekReport } from './insights.js';
 
@@ -205,6 +205,8 @@ function calendarCard(ctx, month, picked, firstMonth) {
   let detail = '<p class="small muted">Tap a day to see what you did.</p>';
   if (picked && picked.slice(0, 7) === month) {
     const d = dayDetail(days, ctx.body, picked, ctx.meals);
+    // The list shows stretches too, although the totals do not count them.
+    const done = dayDetail(ctx.everything, [], picked, []).exercises;
     const set = (s) => (s.w ? `${s.w}×${s.r || '–'}` : `${s.r || '–'}`);
     const lines = [];
     if (d.diet.eaten) lines.push(`<div class="row small"><span>Meals</span><span>${d.diet.eaten} of ${d.diet.total} · ${num(d.diet.kcal)} kcal · ${d.diet.protein} g protein</span></div>`);
@@ -214,9 +216,9 @@ function calendarCard(ctx, month, picked, firstMonth) {
       <div class="cal-detail">
         <div class="row"><b>${esc(dayName(picked))}</b>${d.sets ? `<a class="small accent" href="#/recap/${picked}">Open recap</a>` : ''}</div>
         ${d.sets ? `<div class="row small"><span>Workout</span><span>${d.sets} sets${d.volume ? ` · ${num(d.volume)} kg` : ''}</span></div>` : ''}
-        ${d.exercises.map((e) => `<div class="row small muted"><span>${esc(nameOf(e.ex))}</span><span>${e.sets.map(set).join(', ')}</span></div>`).join('')}
+        ${done.map((e) => `<div class="row small muted"><span>${esc(nameOf(e.ex))}</span><span>${e.sets.map(set).join(', ')}</span></div>`).join('')}
         ${lines.join('')}
-        ${!d.sets && !lines.length ? '<p class="small muted">Nothing logged on this day.</p>' : ''}
+        ${!done.length && !lines.length ? '<p class="small muted">Nothing logged on this day.</p>' : ''}
       </div>`;
   }
   return `
@@ -285,7 +287,7 @@ export function analyticsView(root, _params, query) {
     sec('charts').innerHTML = `
       <div class="card">
         <h3>Workouts per week</h3>
-        <p class="small muted">${s.thisWeek} of ${ctx.planned || '–'} done this week.${s.streak > 1 ? ` ${s.streak} weeks in a row on plan.` : ''}</p>
+        <p class="small muted">${s.thisWeek} of ${ctx.planned || '–'} done this week.${s.streak > 1 ? ` ${s.streak} weeks in a row on plan.` : ''}${ctx.planned >= 4 ? ` A week with ${weekGoal(ctx.planned)} or more counts as on plan.` : ''}</p>
         ${weekBars(weeks, 'sessions', { target: ctx.planned, unit: ' workouts', chart: 'Workouts per week' })}
       </div>
       <div class="card">
@@ -300,7 +302,7 @@ export function analyticsView(root, _params, query) {
         ${
           bests.length
             ? bests
-                .map((b) => `<a class="row hist" href="#/stats?ex=${esc(b.ex)}" data-ex="${esc(b.ex)}"><span>${esc(nameOf(b.ex))}<span class="small muted"> · ${fmtShort(b.date)}</span></span><span><b>${b.value} ${b.measure === 'kg' ? 'kg' : EXERCISES_UNIT(b.ex)}</b><span class="small muted"> from ${b.before}</span></span></a>`)
+                .map((b) => `<a class="row hist" href="#/stats?ex=${esc(b.ex)}" data-ex="${esc(b.ex)}"><span>${esc(nameOf(b.ex))}<span class="small muted"> · ${fmtShort(b.date)}</span></span><span><b>${bestLabel(b)[0]}</b><span class="small muted"> from ${bestLabel(b)[1]}</span></span></a>`)
                 .join('')
             : '<p class="muted small">None in the last 30 days. Add a little weight or one more rep when every set reaches the top of its range.</p>'
         }

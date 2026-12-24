@@ -131,12 +131,6 @@ export function removeBody(d) {
   save();
 }
 
-export function trainedDates() {
-  return Object.keys(state.days)
-    .filter((d) => Object.values(state.days[d].sets ?? {}).some((sets) => sets.some((s) => s.done)))
-    .sort();
-}
-
 export const exportData = () => JSON.stringify({ days: state.days, body: state.body }, null, 2);
 
 export function importData(json) {

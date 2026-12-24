@@ -1,6 +1,7 @@
 import { days, warmup, notes, dayById, hasPlan } from './plan.js';
 import { exerciseInfo } from '../exercise/exercise-info.js';
 import { dateKey, doneCount, lastSets } from '../../shared/store.js';
+import { trainedDates } from '../analytics/analytics.data.js';
 import { loadLabel } from './coach.js';
 import { itemsOn } from './swap.data.js';
 import { ICON, esc } from '../../shared/ui.js';
@@ -65,5 +66,5 @@ export function dayView(root, [id]) {
       const items = todays.filter((it) => (it.part ?? 'main') === part);
       return items.length ? `<h3>${title}</h3><div class="card list">${items.map((it, i) => exRow(it, day.id, date, i + 1)).join('')}</div>` : '';
     }).join('')}
-    ${todays.some((it) => doneCount(date, it.ex)) ? '<a class="btn wide" href="#/recap">See today’s recap</a>' : ''}`;
+    ${trainedDates().includes(date) ? '<a class="btn wide" href="#/recap">See today’s recap</a>' : ''}`;
 }

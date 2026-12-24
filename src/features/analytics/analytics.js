@@ -56,8 +56,14 @@ export function weekly(days, today, count = 8) {
 }
 
 /**
+ * How many workouts make a week count as on plan: all of them, but plans of four or more
+ * days forgive one missed day.
+ */
+export const weekGoal = (planned) => Math.max(1, planned >= 4 ? planned - 1 : planned || 1);
+
+/**
  * Headline numbers. `planned` is the number of training days in the plan; a week counts
- * toward the streak when it has at least that many sessions. The current week is counted
+ * toward the streak when it reaches weekGoal(planned) sessions. The current week is counted
  * once it is complete and is never held against the streak while it is still running.
  */
 export function summary(days, today, planned) {
@@ -65,7 +71,7 @@ export function summary(days, today, planned) {
   const thisWeek = weekOf(today);
   const perWeek = {};
   for (const s of all) perWeek[weekOf(s.date)] = (perWeek[weekOf(s.date)] ?? 0) + 1;
-  const target = Math.max(1, planned || 1);
+  const target = weekGoal(planned);
 
   let streak = 0;
   const cursor = parse(thisWeek);
@@ -138,9 +144,14 @@ export function exercisesLogged(days) {
     .map(([ex, n]) => ({ ex, sessions: n }));
 }
 
+/** Whether a session beats another: more weight, or more reps with the same weight. */
+export const beats = (p, best) => p.value > best.value || (p.topW > 0 && p.topW === best.topW && best.topR > 0 && p.topR > best.topR);
+/** The best of some sessions, or null. */
+export const bestOf = (points) => points.reduce((best, p) => (!best || beats(p, best) ? p : best), null);
+
 /**
- * Personal bests set on or after `since`: a session whose value beat every earlier
- * session of that exercise. The first session of an exercise is not a best. Newest first.
+ * Personal bests set on or after `since`: a session that beat every earlier session of
+ * that exercise. The first session of an exercise is not a best. Newest first.
  */
 export function recentBests(days, since) {
   const out = [];
@@ -149,8 +160,9 @@ export function recentBests(days, since) {
     let best = null;
     let latest = null;
     for (const p of points) {
-      if (best !== null && p.value > best && p.date >= since) latest = { ex, date: p.date, value: p.value, before: best, measure, reps: p.topR };
-      if (best === null || p.value > best) best = p.value;
+      if (best && !beats(p, best)) continue;
+      if (best && p.date >= since) latest = { ex, date: p.date, value: p.value, before: best.value, measure, topR: p.topR, beforeR: best.topR };
+      best = p;
     }
     if (latest) out.push(latest);
   }

@@ -2,10 +2,11 @@ import { videoUrl } from './exercises.js';
 import { backNoteTitle, exerciseInfo } from './exercise-info.js';
 import { warmup, dayById } from '../workout/plan.js';
 import { itemsOn, setSwap, swapChoices, swapsOn } from '../workout/swap.data.js';
-import { allDays, dateKey, dayLog, peekDay, lastSessions, save, trainedDates } from '../../shared/store.js';
+import { allDays, dateKey, dayLog, peekDay, lastSessions, save } from '../../shared/store.js';
 import { startRest } from '../../shared/timer.js';
 import { toast } from '../../shared/toast.js';
 import { keepAwake } from '../../shared/awake.js';
+import { bestLabel, trainedDates } from '../analytics/analytics.data.js';
 import { sessionRecap } from '../analytics/insights.js';
 import { coach, repRange } from '../workout/coach.js';
 import { ICON, esc, fmtShort } from '../../shared/ui.js';
@@ -228,14 +229,14 @@ export function exerciseView(root, [id], query) {
         const v = parseFloat(text);
         if (!Number.isNaN(v)) s[input.dataset.k] = v;
       }
-      const before = bestToday()?.value ?? null;
+      const before = bestToday();
       s.done = !s.done;
       save();
       paintLogger();
       if (s.done) {
         startRest(item.rest);
         const best = bestToday();
-        if (best && best.value !== before) toast(`New best: ${best.value} ${best.measure === 'kg' ? 'kg' : unit} (was ${best.before})`);
+        if (best && bestLabel(best)[0] !== (before && bestLabel(before)[0])) toast(`New best: ${bestLabel(best)[0]} (was ${bestLabel(best)[1]})`);
       }
     }
   };

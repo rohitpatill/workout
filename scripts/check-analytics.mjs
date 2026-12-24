@@ -49,6 +49,10 @@ eq(a.summary(days, '2026-12-09', 1).streak, 3, 'the running week counts once it 
 eq(a.summary(days, '2026-12-21', 2).streak, 0, 'a missed week ends the streak');
 eq(a.summary({}, '2026-12-09', 3), { workouts: 0, sets: 0, volume: 0, thisWeek: 0, perWeek: null, streak: 0, since: null }, 'no logs');
 
+const everyWeek = (perWeek) => Object.fromEntries(['2026-11-23', '2026-11-30', '2026-12-07'].flatMap((w) => Array.from({ length: perWeek }, (_, i) => [a.toKey(new Date(a.parseKey(w).getTime() + i * 86400000)), { sets: { press: [set(20, 8)] } }])));
+eq([5, 4].map((k) => a.summary(everyWeek(k), '2026-12-15', 6).streak), [3, 0], 'a six-day plan forgives one missed day a week, not two');
+eq(a.summary(everyWeek(2), '2026-12-15', 3).streak, 0, 'a three-day plan needs all three');
+
 const groups = [['chest', 'Chest', ['press']], ['arms', 'Arms', ['curl']], ['core', 'Core', ['plank']], ['legs', 'Legs', ['squat']]];
 eq(a.setsByGroup(days, '2026-11-30', '2026-12-07', groups), [{ id: 'chest', title: 'Chest', sets: 3 }, { id: 'arms', title: 'Arms', sets: 3 }, { id: 'core', title: 'Core', sets: 2 }], 'sets per group in a date range; empty groups left out');
 
@@ -61,9 +65,14 @@ eq(a.exerciseHistory(days, 'squat'), { measure: 'reps', points: [] }, 'exercise 
 
 eq(a.exercisesLogged(days), [{ ex: 'press', sessions: 5 }, { ex: 'curl', sessions: 3 }, { ex: 'plank', sessions: 3 }], 'exercises by number of sessions, ties by name');
 
-eq(a.recentBests(days, '2026-11-01').map((b) => [b.ex, b.date, b.value, b.before]), [['press', '2026-12-07', 24, 22], ['plank', '2026-12-07', 50, 45], ['curl', '2026-11-30', 10, 8]], 'latest best per exercise, newest first');
+eq(a.recentBests(days, '2026-11-01').map((b) => [b.ex, b.date, b.value, b.before]), [['press', '2026-12-07', 24, 22], ['plank', '2026-12-07', 50, 45], ['curl', '2026-12-05', 10, 10]], 'latest best per exercise, newest first');
 eq(a.recentBests(days, '2026-12-08'), [], 'no bests after the cut-off');
 eq(a.recentBests({ '2026-12-01': { sets: { press: [set(50, 5)] } } }, '2026-01-01'), [], 'a first session is not a best');
+
+const reps = (...list) => Object.fromEntries(list.map(([w, r], i) => [`2026-12-0${i + 1}`, { sets: { press: [set(w, r)] } }]));
+eq(a.recentBests(reps([20, 8], [20, 12]), '2026-12-01').map((b) => [b.value, b.topR, b.before, b.beforeR]), [[20, 12, 20, 8]], 'more reps with the same weight is a best');
+eq(a.recentBests(reps([20, 8], [20, 8], [18, 20]), '2026-12-01'), [], 'the same again, or more reps with less weight, is not');
+eq(a.recentBests(reps([20, 0], [20, 8]), '2026-12-01'), [], 'nor is a set whose earlier reps were never entered');
 
 // ---------- insights.js: calendar, weekly report, recap, muscle map, written insights ----------
 const n = await import(new URL('../src/features/analytics/insights.js', import.meta.url).href);
@@ -97,12 +106,12 @@ eq(n.dayDetail(days2, body, '2026-12-08', meals).diet, { eaten: 2, total: 2, kca
 eq(n.dayDetail(days, body, '2026-12-04', meals).weight, 98.4, 'the weigh-in of that day');
 eq(n.dayDetail(days, body, '2026-12-25', meals).sets, 0, 'a day with nothing logged');
 
-eq(n.bestsBetween(days, '2026-11-01', '2026-12-31').map((b) => [b.date, b.ex, b.value, b.before]), [['2026-12-07', 'plank', 50, 45], ['2026-12-07', 'press', 24, 22], ['2026-12-02', 'plank', 45, 30], ['2026-11-30', 'curl', 10, 8], ['2026-11-25', 'press', 22, 20]], 'every best, newest first');
-eq(n.bestsBetween(days, '2026-12-03', '2026-12-06'), [], 'no bests in a quiet stretch');
+eq(n.bestsBetween(days, '2026-11-01', '2026-12-31').map((b) => [b.date, b.ex, b.value, b.before]), [['2026-12-07', 'plank', 50, 45], ['2026-12-07', 'press', 24, 22], ['2026-12-05', 'curl', 10, 10], ['2026-12-02', 'plank', 45, 30], ['2026-11-30', 'curl', 10, 8], ['2026-11-30', 'press', 22, 22], ['2026-11-25', 'press', 22, 20]], 'every best, newest first');
+eq(n.bestsBetween(days, '2026-12-03', '2026-12-04'), [], 'no bests in a quiet stretch');
 
 eq(n.weekReport(days2, body, '2026-11-30', { planned: 3, meals, targets }), {
   week: '2026-11-30', sessions: 3, sets: 6, volume: 736, planned: 3, volumeBefore: 632, volumeChange: 16,
-  dietDays: 1, proteinDays: 0, waterDays: 0, kcalAverage: 500, weight: 98.5, weightChange: -1, bests: 2,
+  dietDays: 1, proteinDays: 0, waterDays: 0, kcalAverage: 500, weight: 98.5, weightChange: -1, bests: 4,
 }, 'a full week against the one before');
 const thisWeek = n.weekReport(days2, body, '2026-12-07', { planned: 3, meals, targets });
 eq([thisWeek.sessions, thisWeek.dietDays, thisWeek.proteinDays, thisWeek.waterDays, thisWeek.kcalAverage, thisWeek.weight, thisWeek.weightChange], [1, 2, 1, 1, 850, null, null], 'a running week; no weigh-ins means no weight change');
@@ -111,19 +120,19 @@ eq(n.weekReport({}, [], '2026-12-07').volumeChange, null, 'no change figure with
 const recap = n.sessionRecap(days, '2026-12-07');
 eq([recap.sets, recap.volume, recap.bests, recap.last], [2, 192, 2, { date: '2026-12-02', sets: 2, volume: 240 }], 'recap totals; compared with the last session sharing half its exercises');
 eq(recap.exercises, [
-  { ex: 'press', sets: 1, measure: 'kg', value: 24, topW: 24, topR: 8, prev: { date: '2026-12-02', value: 20, topR: 12 }, change: 4, best: true, before: 22 },
-  { ex: 'plank', sets: 1, measure: 'reps', value: 50, topW: 0, topR: 50, prev: { date: '2026-12-02', value: 45, topR: 45 }, change: 5, best: true, before: 45 },
+  { ex: 'press', sets: 1, measure: 'kg', value: 24, topW: 24, topR: 8, prev: { date: '2026-12-02', value: 20, topR: 12 }, change: 4, best: true, before: 22, beforeR: 10 },
+  { ex: 'plank', sets: 1, measure: 'reps', value: 50, topW: 0, topR: 50, prev: { date: '2026-12-02', value: 45, topR: 45 }, change: 5, best: true, before: 45, beforeR: 45 },
 ], 'each exercise against its last session');
 eq(n.sessionRecap(days, '2026-12-06'), null, 'no recap for a day with nothing done');
 const first = n.sessionRecap(days, '2026-11-23');
 eq([first.last, first.bests, first.exercises[0].prev, first.exercises[0].change], [null, 0, null, null], 'a first session has nothing to compare with');
-eq(n.sessionRecap(days, '2026-12-02').exercises[0], { ex: 'press', sets: 1, measure: 'kg', value: 20, topW: 20, topR: 12, prev: { date: '2026-11-30', value: 22, topR: 10 }, change: -2, best: false, before: 22 }, 'a lighter day shows as a drop, not a best');
+eq(n.sessionRecap(days, '2026-12-02').exercises[0], { ex: 'press', sets: 1, measure: 'kg', value: 20, topW: 20, topR: 12, prev: { date: '2026-11-30', value: 22, topR: 10 }, change: -2, best: false, before: 22, beforeR: 10 }, 'a lighter day shows as a drop, not a best');
 
 const nameOf = (ex) => ex[0].toUpperCase() + ex.slice(1);
 const ctx = { days, body, today: '2026-12-09', planned: 3, meals, targets, hlOf, nameOf, goal: -1 };
 eq(n.insights(ctx), [
   { id: 'week', tone: 'info', text: '1 of 3 planned workouts done this week, 5 days left.' },
-  { id: 'bests', tone: 'good', text: '2 new bests in the last 7 days: Plank and Press.' },
+  { id: 'bests', tone: 'good', text: '3 new bests in the last 7 days: Plank, Press and Curl.' },
   { id: 'volume', tone: 'good', text: 'You lifted 16% more last week than the week before (736 kg against 632 kg).' },
   { id: 'weight', tone: 'good', text: 'Your average weight is down 0.4 kg on the week before.' },
 ], 'insights on an ordinary Wednesday');

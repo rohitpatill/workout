@@ -36,14 +36,14 @@ const toBase64Url = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(
 const fromBase64Url = (s) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)));
 
 /** A recap (from sessionRecap) as the short code that goes in the link. */
-export function encodeCard({ name = '', recap, load = {}, nameOf, unitOf }) {
+export function encodeCard({ name = '', recap, load = {}, nameOf, valueOf }) {
   const most = Math.max(0, ...Object.values(load));
   const m = {};
   for (const id of REGION_IDS) if (load[id] > 0) m[id] = Math.max(1, Math.round((load[id] / most) * 9));
   const b = recap.exercises
     .filter((e) => e.best)
     .slice(0, 3)
-    .map((e) => [nameOf(e.ex), `${e.value} ${e.measure === 'kg' ? 'kg' : unitOf(e.ex)}`]);
+    .map((e) => [nameOf(e.ex), valueOf(e)]);
   const raw = { n: name, d: recap.date, s: recap.sets, x: recap.exercises.length, k: Math.round(recap.volume || 0), b, m };
   return toBase64Url(JSON.stringify(cleanCard(raw) ? raw : {}));
 }
