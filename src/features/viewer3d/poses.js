@@ -235,8 +235,18 @@ const GYM = {
     cam: FRONT,
     look: [0, 0.95, 0],
     pose: (t) => {
-      const a = rad(L(8, 88, t));
-      return { hand: add([0.2, 1.45, 0], [Math.sin(a), -Math.cos(a), 0.1], 0.55), elbow: [0, 0.3, -1] };
+      // Arms a little in front of the body line with a soft elbow, raised to shoulder
+      // height. The palm starts facing the thigh and ends facing the floor, so the
+      // dumbbell stays level at the top.
+      const a = rad(L(10, 86, t));
+      const dir = norm([Math.sin(a), -Math.cos(a), 0.16]);
+      return {
+        hand: add([0.2, 1.45, 0], dir, 0.53),
+        elbow: [0.2, 0.5, -1],
+        handFwd: dir,
+        handPalm: norm([-Math.cos(a), -Math.sin(a), 0]),
+        curl: 1,
+      };
     },
     props: (pts) => P.dbs(pts),
   },
