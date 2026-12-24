@@ -345,7 +345,7 @@ input::placeholder {
 /* exercise screen */
 .viewer {
   position: relative;
-  height: min(46dvh, 380px);
+  height: min(40dvh, 340px);
   min-height: 260px;
   border-radius: var(--radius);
   overflow: hidden;

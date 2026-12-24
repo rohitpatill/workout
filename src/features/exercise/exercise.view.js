@@ -3,7 +3,7 @@ import { backNoteTitle, exerciseInfo } from './exercise-info.js';
 import { warmup, dayById } from '../workout/plan.js';
 import { itemsOn, setSwap, swapChoices, swapsOn } from '../workout/swap.data.js';
 import { allDays, dateKey, dayLog, peekDay, lastSessions, save } from '../../shared/store.js';
-import { startRest } from '../../shared/timer.js';
+import { startRest, stopRest } from '../../shared/timer.js';
 import { toast } from '../../shared/toast.js';
 import { keepAwake } from '../../shared/awake.js';
 import { bestLabel, trainedDates } from '../analytics/analytics.data.js';
@@ -50,6 +50,12 @@ export function exerciseView(root, [id], query) {
   const sessions = lastSessions(id, date, 2, { warm });
   const last = sessions[0] ?? null;
 
+  // Where the person goes after this exercise; shown under the sets once they are all done.
+  const onward = (cls = '') =>
+    next
+      ? `<a class="btn ${cls}" href="#/ex/${next.ex}?d=${here}">Next: ${esc(exerciseInfo(next.ex).name)} ${ICON.chev}</a>`
+      : `<a class="btn ${cls}" data-a="finish" href="${day ?? nextDay ? `#/day/${(day ?? nextDay).id}` : '#/plan'}">${nextDay ? `Go to the workout ${ICON.chev}` : 'Finish'}</a>`;
+
   root.innerHTML = `
     <header class="top with-back"><button class="back" data-a="back" aria-label="Back">${ICON.back}</button><div><div class="eyebrow">${esc(ex.muscles)}</div><h1>${esc(ex.name)}</h1></div></header>
     <div class="viewer">
@@ -76,7 +82,7 @@ export function exerciseView(root, [id], query) {
     <a class="btn ghost wide" href="${videoUrl(ex.name)}" target="_blank" rel="noopener">Watch a real video demo</a>
     <div class="row gap nav2">
       ${prev ? `<a class="btn ghost" href="#/ex/${prev.ex}?d=${here}">${ICON.back} Previous</a>` : '<span></span>'}
-      ${next ? `<a class="btn" href="#/ex/${next.ex}?d=${here}">Next: ${esc(exerciseInfo(next.ex).name)} ${ICON.chev}</a>` : `<a class="btn" data-a="finish" href="${day ?? nextDay ? `#/day/${(day ?? nextDay).id}` : '#/plan'}">${nextDay ? `Go to the workout ${ICON.chev}` : 'Finish'}</a>`}
+      ${onward()}
     </div>
     ${
       canSwap
@@ -151,7 +157,17 @@ export function exerciseView(root, [id], query) {
           <button class="tick" data-a="done" aria-label="Mark set ${i + 1} done" aria-pressed="${!!s.done}">${ICON.check}</button>
         </div>`;
       }).join('')}
+      ${idx >= 0 && current >= n ? onward('wide onward') : ''}
       <button class="btn ghost small" data-a="add">+ Add set</button>`;
+  };
+  // After a set is ticked, the next one (or the way onward) must not be left behind the rest
+  // timer or below the screen.
+  const showNext = () => {
+    const el = logger.querySelector('.set:not(.done)') ?? logger.querySelector('.onward');
+    if (!el) return;
+    const covered = Math.min(...['#dock .rest:not([hidden])', '#dock .toast:not([hidden])', '.tabs'].map((s) => document.querySelector(s)?.getBoundingClientRect().top ?? innerHeight));
+    const hidden = el.getBoundingClientRect().bottom + 12 - covered;
+    if (hidden > 0) window.scrollBy({ top: hidden, behavior: 'smooth' });
   };
   // The best set of this exercise today, if it beats every earlier day.
   const bestToday = () => {
@@ -233,10 +249,12 @@ export function exerciseView(root, [id], query) {
       s.done = !s.done;
       save();
       paintLogger();
-      if (s.done) {
+      if (!s.done) stopRest();
+      else {
         startRest(item.rest);
         const best = bestToday();
         if (best && bestLabel(best)[0] !== (before && bestLabel(before)[0])) toast(`New best: ${bestLabel(best)[0]} (was ${bestLabel(best)[1]})`);
+        showNext();
       }
     }
   };

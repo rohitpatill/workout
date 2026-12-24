@@ -104,6 +104,9 @@ export function startRest(seconds) {
   run();
 }
 
+/** Ends the rest early, for example when the set that started it is unticked. */
+export const stopRest = () => tick && finish(false);
+
 // Picks up a rest that was running when the app was closed.
 function resumeRest() {
   try {
