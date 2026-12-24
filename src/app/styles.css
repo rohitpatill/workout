@@ -979,6 +979,28 @@ input[type='text'] {
   width: 100%;
   margin: 0 auto;
 }
+.picker-search {
+  padding: 12px 16px 0;
+  max-width: 520px;
+  width: 100%;
+  margin: 0 auto;
+}
+.picker-search input {
+  height: 48px;
+  width: 100%;
+  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: inherit;
+  padding: 0 14px;
+  font-size: 16px;
+}
+.picker [hidden] {
+  display: none;
+}
+.ex-row.pick:disabled {
+  opacity: 0.5;
+}
 .picker-body {
   overflow-y: auto;
   padding: 12px 16px calc(24px + env(safe-area-inset-bottom));
@@ -997,6 +1019,7 @@ input[type='text'] {
   margin: 6px 4px 0;
 }
 .ex-row.pick {
+  display: flex;
   width: 100%;
   text-align: left;
 }

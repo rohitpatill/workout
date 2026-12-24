@@ -84,12 +84,15 @@ export function planEditorView(root, [mode, id]) {
   const picker = () => `
     <div class="picker" role="dialog" aria-label="Add an exercise">
       <div class="picker-top"><h2>Add an exercise</h2><button class="back" data-a="close-picker" aria-label="Close">${ICON.close}</button></div>
+      <div class="picker-search"><input type="search" data-search placeholder="Search by name or muscle" aria-label="Search exercises" autocomplete="off" enterkeyhint="search" /></div>
       <div class="picker-body">
+        <p class="muted" data-none hidden>No exercise matches. Try a shorter word, such as “row” or “chest”.</p>
         ${GROUPS.map(
           ([, title, ids]) => `
           <h3>${title}</h3>
           <div class="card list">${ids
-            .map((exId) => `<button class="ex-row pick" data-add="${exId}"><span class="grow"><b>${esc(exerciseInfo(exId).name)}</b><span class="muted small">${esc(exerciseInfo(exId).muscles)}</span>${clashNote(exId, injuries)}</span><span class="add">+</span></button>`)
+            .map((exId) => [exId, !!day()?.items.some((it) => it.ex === exId)])
+            .map(([exId, added]) => `<button class="ex-row pick" data-add="${exId}" data-find="${esc(`${exerciseInfo(exId).name} ${exerciseInfo(exId).muscles} ${title}`.toLowerCase())}" ${added ? 'disabled' : ''}><span class="grow"><b>${esc(exerciseInfo(exId).name)}</b><span class="muted small">${esc(exerciseInfo(exId).muscles)}</span>${clashNote(exId, injuries)}</span><span class="add">${added ? '✓' : '+'}</span></button>`)
             .join('')}</div>`,
         ).join('')}
       </div>
@@ -132,6 +135,19 @@ export function planEditorView(root, [mode, id]) {
 
   root.oninput = (e) => {
     const t = e.target;
+    if (t.dataset.search !== undefined) {
+      const words = t.value.toLowerCase().split(/\s+/).filter(Boolean);
+      let any = false;
+      root.querySelectorAll('.picker-body .list').forEach((list) => {
+        const rows = [...list.children];
+        for (const r of rows) r.hidden = !words.every((w) => r.dataset.find.includes(w));
+        list.hidden = list.previousElementSibling.hidden = rows.every((r) => r.hidden);
+        any ||= !list.hidden;
+      });
+      root.querySelector('[data-none]').hidden = any;
+      root.querySelector('.picker-body').scrollTop = 0;
+      return;
+    }
     if (t.dataset.plan === 'name') name = t.value;
     else if (t.dataset.day) {
       day()[t.dataset.day] = t.value;
