@@ -87,7 +87,7 @@ function summary(a) {
   const pick = (stepId, key) => label(STEPS.find((s) => s.id === stepId).fields.find((f) => f.key === key).options, a[key]);
   const rows = [
     ['About you', `${pick('basics', 'sex')}, ${a.age} years, ${a.height_cm} cm, ${a.weight_kg} kg`],
-    ['Goal', `${pick('goal', 'goal')}, focus: ${pick('goal', 'focus').toLowerCase()}${a.target_weight_kg ? `, target ${a.target_weight_kg} kg` : ''}, ${pick('goal', 'timeline_months')}`],
+    ['Goal', `${pick('goal', 'goal')}, focus: ${pick('goal', 'focus').toLowerCase()}${a.target_weight_kg ? `, target ${a.target_weight_kg} kg` : ''}`],
     ['Experience', pick('experience', 'experience')],
     ['Schedule', `${a.days_per_week} days a week, ${a.session_minutes} minutes`],
     ['Equipment', pick('equipment', 'equipment')],
