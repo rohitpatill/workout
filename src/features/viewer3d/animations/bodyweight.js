@@ -202,8 +202,10 @@ export const BODYWEIGHT_ANIMS = {
         pelvis,
         lean,
         headLean: lean,
-        hand: [0.18, L(0.06, 0.3, t), s[2] + 0.56],
-        elbow: [0.3, 1, 0],
+        // Arms reach straight ahead, as the lift is done; any slack bends them outward,
+        // not up.
+        hand: [0.2, L(0.06, 0.3, t), s[2] + 0.57],
+        elbow: [1, 0.15, 0],
         ...ON_FLOOR,
         curl: 0.2,
         foot: [0.1, ay, pelvis[2] - Math.sqrt(0.895 * 0.895 - (ay - 0.12) * (ay - 0.12))],
