@@ -39,10 +39,12 @@ export function mountBodyMap(host, load, empty = 'No sets logged in this period.
   let closed = false;
   let current = load;
   list.innerHTML = listHtml(current, empty);
-  import('../viewer3d/viewer.js').then(({ createBodyMap }) => {
+  const open = ({ createBodyMap }) => {
     if (closed) return;
-    map = createBodyMap(viewerEl.querySelector('.canvas'), levels(current));
-  });
+    map.dispose();
+    map = createBodyMap(viewerEl.querySelector('.canvas'), levels(current), { onLost: () => import('../viewer3d/viewer.js').then(open) });
+  };
+  import('../viewer3d/viewer.js').then(open);
   return {
     update(next, emptyText = empty) {
       current = next;

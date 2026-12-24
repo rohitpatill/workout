@@ -191,6 +191,64 @@ function phaseAt(time) {
   return { t: 0, phase: 1 };
 }
 
+// Runs step(now) for each frame while the viewer is on screen, and draws only when step says
+// something changed. Nothing runs while it is scrolled out of view, and never more than about
+// 60 times a second, whatever the screen's own rate. Returns { wake, stop }.
+function drawLoop(renderer, container, step, draw) {
+  let changed = true;
+  let last = -Infinity;
+  const frame = (now) => {
+    if (now - last < 14) return;
+    last = now;
+    if (step() || changed) draw();
+    changed = false;
+  };
+  let seen = true;
+  const io = new IntersectionObserver(([e]) => {
+    if (e.isIntersecting === seen) return;
+    seen = e.isIntersecting;
+    changed = true;
+    renderer.setAnimationLoop(seen ? frame : null);
+  });
+  io.observe(container);
+  renderer.setAnimationLoop(frame);
+  return {
+    wake: () => (changed = true),
+    stop() {
+      io.disconnect();
+      renderer.setAnimationLoop(null);
+    },
+  };
+}
+
+// Phones may take the 3D memory away while the app is in the background. onLost is called
+// once the person is looking again, so the owner can build the viewer anew.
+function watchLoss(canvas, onLost) {
+  let lost = false;
+  const back = () => {
+    if (!lost || document.visibilityState !== 'visible') return;
+    lost = false;
+    onLost?.();
+  };
+  const gone = () => {
+    lost = true;
+    setTimeout(back, 0);
+  };
+  canvas.addEventListener('webglcontextlost', gone);
+  document.addEventListener('visibilitychange', back);
+  return () => {
+    canvas.removeEventListener('webglcontextlost', gone);
+    document.removeEventListener('visibilitychange', back);
+  };
+}
+
+// Gives the graphics memory back at once instead of whenever the browser gets round to it.
+function release(renderer) {
+  renderer.dispose();
+  renderer.forceContextLoss();
+  renderer.domElement.remove();
+}
+
 let sheetFigure = null;
 const setFigureForSheet = (kind) => {
   sheetFigure = kind;
@@ -198,7 +256,7 @@ const setFigureForSheet = (kind) => {
 
 const NOOP = { hasGrip: () => false, dispose() {}, setPlaying() {}, setSpeed() {}, resetView() {}, setView() {}, zoom() {}, setFull() {} };
 
-export function createViewer(container, animKey, { highlight = [], onPhase } = {}) {
+export function createViewer(container, animKey, { highlight = [], onPhase, onLost } = {}) {
   const anim = ANIMS[animKey];
   if (!anim) return NOOP;
 
@@ -220,6 +278,7 @@ export function createViewer(container, animKey, { highlight = [], onPhase } = {
     if (disposed) return;
     stage.setFigure(man);
     stage.prime(anim);
+    drawnTime = -1;
   });
 
   const camera = new THREE.PerspectiveCamera(34, 1, 0.05, 50);
@@ -233,6 +292,7 @@ export function createViewer(container, animKey, { highlight = [], onPhase } = {
   canvas.addEventListener('wheel', wheelGuard); // registered before OrbitControls on purpose
   const controls = new OrbitControls(camera, canvas);
   canvas.style.touchAction = 'pan-y';
+  controls.addEventListener('change', () => loop?.wake());
   controls.enableDamping = true;
   controls.enablePan = false;
   controls.minDistance = 0.45;
@@ -276,6 +336,7 @@ export function createViewer(container, animKey, { highlight = [], onPhase } = {
     camera.position.sub(t).setLength(d).add(t);
     controls.update();
   };
+  let loop = null;
   const resize = () => {
     const w = container.clientWidth;
     const h = container.clientHeight;
@@ -283,6 +344,7 @@ export function createViewer(container, animKey, { highlight = [], onPhase } = {
     renderer.setSize(w, h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    loop?.wake();
   };
   resize();
   resetView();
@@ -295,10 +357,15 @@ export function createViewer(container, animKey, { highlight = [], onPhase } = {
   let playing = true;
   let speed = 1;
   let lastPhase = -1;
+  let drawnTime = -1;
 
-  renderer.setAnimationLoop(() => {
+  const step = () => {
     timer.update();
-    if (playing && stage.ready()) time += timer.getDelta() * speed;
+    // After a stretch out of view the clock carries on from where it stopped.
+    if (playing && stage.ready()) time += Math.min(timer.getDelta(), 0.1) * speed;
+    const moved = time !== drawnTime || follow?.at === null;
+    drawnTime = time;
+    if (!moved) return controls.update();
     let t;
     let phase = 0;
     if (anim.loop) {
@@ -314,8 +381,10 @@ export function createViewer(container, animKey, { highlight = [], onPhase } = {
     }
     followHands(stage.apply(anim, t));
     controls.update();
-    renderer.render(stage.scene, camera);
-  });
+    return true;
+  };
+  loop = drawLoop(renderer, container, step, () => renderer.render(stage.scene, camera));
+  const unwatch = watchLoss(canvas, onLost);
 
   return {
     // Whether the exercise has something in the hands (known once the figure has loaded).
@@ -327,8 +396,14 @@ export function createViewer(container, animKey, { highlight = [], onPhase } = {
       speed = v;
     },
     resetView,
-    setView,
-    zoom,
+    setView(name) {
+      setView(name);
+      loop.wake();
+    },
+    zoom(factor) {
+      zoom(factor);
+      loop.wake();
+    },
     setFull(v) {
       full = v;
       canvas.style.touchAction = v ? 'none' : 'pan-y';
@@ -336,13 +411,13 @@ export function createViewer(container, animKey, { highlight = [], onPhase } = {
     dispose() {
       disposed = true;
       canvas.removeEventListener('wheel', wheelGuard);
-      renderer.setAnimationLoop(null);
+      loop.stop();
+      unwatch();
       ro.disconnect();
       timer.dispose();
       controls.dispose();
       stage.dispose();
-      renderer.dispose();
-      renderer.domElement.remove();
+      release(renderer);
     },
   };
 }
@@ -359,7 +434,7 @@ const STANDING = {
  * The figure standing still, coloured by how much each muscle region was worked
  * (levels 0 to 1). Swipe sideways to turn it; it also turns slowly by itself until touched.
  */
-export function createBodyMap(container, levels = {}) {
+export function createBodyMap(container, levels = {}, { onLost } = {}) {
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -376,6 +451,7 @@ export function createBodyMap(container, levels = {}) {
   loadFigure().then((man) => {
     if (disposed) return;
     stage.setFigure(man);
+    loop?.wake();
   });
 
   const camera = new THREE.PerspectiveCamera(34, 1, 0.05, 50);
@@ -384,6 +460,7 @@ export function createBodyMap(container, levels = {}) {
   canvas.addEventListener('wheel', stopWheel);
   const controls = new OrbitControls(camera, canvas);
   canvas.style.touchAction = 'pan-y';
+  controls.addEventListener('change', () => loop?.wake());
   controls.enableDamping = true;
   controls.enablePan = false;
   controls.enableZoom = false;
@@ -399,6 +476,7 @@ export function createBodyMap(container, levels = {}) {
     controls.minPolarAngle = controls.maxPolarAngle = Math.acos((camera.position.y - look[1]) / camera.position.distanceTo(controls.target));
     controls.update();
   };
+  let loop = null;
   const resize = () => {
     const w = container.clientWidth;
     const h = container.clientHeight;
@@ -406,33 +484,43 @@ export function createBodyMap(container, levels = {}) {
     renderer.setSize(w, h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    loop?.wake();
   };
   resize();
   place();
   const ro = new ResizeObserver(resize);
   ro.observe(container);
-  renderer.setAnimationLoop(() => {
-    stage.apply(STANDING, 0);
-    controls.update();
-    renderer.render(stage.scene, camera);
-  });
+  loop = drawLoop(
+    renderer,
+    container,
+    () => controls.update(),
+    () => {
+      stage.apply(STANDING, 0);
+      renderer.render(stage.scene, camera);
+    },
+  );
+  const unwatch = watchLoss(canvas, onLost);
 
   return {
-    setHeat: (next) => stage.setHeat(next),
+    setHeat(next) {
+      stage.setHeat(next);
+      loop.wake();
+    },
     /** 'front' or 'back'. Stops the slow turn. */
     setView(name) {
       controls.autoRotate = false;
       place(name === 'back' ? -1 : 1);
+      loop.wake();
     },
     dispose() {
       disposed = true;
       canvas.removeEventListener('wheel', stopWheel);
-      renderer.setAnimationLoop(null);
+      loop.stop();
+      unwatch();
       ro.disconnect();
       controls.dispose();
       stage.dispose();
-      renderer.dispose();
-      renderer.domElement.remove();
+      release(renderer);
     },
   };
 }
@@ -472,6 +560,6 @@ export async function renderSheet(keys, size = 260, times = null, view = {}) {
     out.push({ key, shots });
   }
   stage.dispose();
-  renderer.dispose();
+  release(renderer);
   return out;
 }

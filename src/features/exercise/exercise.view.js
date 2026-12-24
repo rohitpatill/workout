@@ -98,10 +98,13 @@ export function exerciseView(root, [id], query) {
   // exercise is opened. Until it arrives the controls act on this stand-in.
   let viewer = { hasGrip: () => false, setPlaying() {}, setSpeed() {}, setView() {}, zoom() {}, setFull() {}, dispose() {} };
   let closed = false;
-  import('../viewer3d/viewer.js').then(({ createViewer }) => {
+  const openViewer = ({ createViewer }) => {
     if (closed) return;
+    viewer.dispose();
     viewer = createViewer(root.querySelector('.canvas'), ex.anim, {
       highlight: ex.hl,
+      // The phone took the 3D memory back while the app was hidden: build it again.
+      onLost: () => import('../viewer3d/viewer.js').then(openViewer),
       onPhase: (p) => {
         cueEl.textContent = ex.cue[p];
         cueEl.classList.toggle('down', p === 1);
@@ -109,7 +112,10 @@ export function exerciseView(root, [id], query) {
     });
     viewer.setPlaying(playing);
     viewer.setSpeed(speed);
-  });
+    viewer.setFull(full);
+    if (viewIdx) viewer.setView(VIEWS[viewIdx][0]);
+  };
+  import('../viewer3d/viewer.js').then(openViewer);
 
   const logger = root.querySelector('#logger');
   const rows = () => {
