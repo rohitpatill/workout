@@ -294,7 +294,7 @@ const GYM_EXERCISES = {
     equip: 'One dumbbell or kettlebell',
     cue: ['Stand up', 'Sit down slowly'],
     steps: [
-      'Hold one dumbbell upright against your chest with both hands.',
+      'Stand a dumbbell on end and cup both palms under and around its top head, fingers up. Hold it close to your chest, elbows tucked in. Do not squeeze your fingers around the handle.',
       'Feet a little wider than your hips, toes slightly out.',
       'Sit down between your knees, keeping your chest up and back flat.',
       'Go as deep as you can keep the back flat, then stand up by pushing the floor away.',

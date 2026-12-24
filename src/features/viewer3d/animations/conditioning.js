@@ -2,7 +2,7 @@
 // Units are metres, Y is up, the figure faces +Z, side A is +X (the figure's left).
 import { torsoDir, frontDir, chestOf } from '../rig.js';
 import * as P from '../props.js';
-import { FRONT, L, ON_FLOOR, QUARTER, SIDE, add, norm, rad, sh } from '../pose-kit.js';
+import { CUP_X, FRONT, L, ON_FLOOR, QUARTER, SIDE, add, cupDb, cupHands, norm, rad, sh } from '../pose-kit.js';
 
 const TAU = Math.PI * 2;
 const UPPER = 0.3; // real limb lengths of the rig
@@ -273,15 +273,15 @@ export const CONDITIONING_ANIMS = {
       const pelvis = [0, 0.95, 0];
       const S = sh(pelvis, 0);
       const u = norm(L([-0.05, 1, -0.05], [-0.28, 0.96, -0.06], t));
-      // The hands stay 4 cm either side of the centre; the forearm swings from hanging behind the head (135 degrees
+      // The palms cup the top head of the dumbbell. The forearm swings from behind the head (112 degrees
       // from straight up) to vertical, turning about the elbow.
-      const fx = Math.max(-0.7, Math.min(0.7, (0.04 - (S[0] + UPPER * u[0])) / FORE));
+      const fx = Math.max(-0.7, Math.min(0.7, (CUP_X - (S[0] + UPPER * u[0])) / FORE));
       const r = Math.sqrt(1 - fx * fx);
-      const ph = rad(L(135, 5, t));
+      const ph = rad(L(112, 5, t));
       const f = [fx, r * Math.cos(ph), -r * Math.sin(ph)];
       const arm = fk(S, u, f);
-      return { pelvis, foot: [0.12, 0.086, 0], knee: [0.1, 0, 1], hand: arm.hand, elbow: arm.elbow, gripR: 0.014, curl: 0.8 };
+      return { pelvis, foot: [0.12, 0.086, 0], knee: [0.1, 0, 1], hand: arm.hand, elbow: arm.elbow, ...cupHands(rad(L(45, 0, t)), 0.75) };
     },
-    props: (pts) => P.db(P.midpoint(pts.haA, pts.haB), [0, 1, 0]),
+    props: (pts, t) => cupDb(pts, rad(L(45, 0, t))),
   },
 };

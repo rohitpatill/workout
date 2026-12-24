@@ -94,7 +94,7 @@ export const BATCH = {
       cue: ['Lift your hips', 'Lower slowly'],
       steps: [
         'Lie on your back with your knees bent and your feet flat on the floor, hip-width apart.',
-        'Rest one dumbbell across your hips and hold it in place with both hands.',
+        'Rest one dumbbell across your hips and keep it in place with a hand over each end.',
         'Push through your feet and squeeze your glutes to lift your hips until your body makes a straight line from shoulders to knees.',
         'Lower your hips slowly to the floor.',
       ],

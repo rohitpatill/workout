@@ -2,7 +2,7 @@
 // Units are metres, Y is up, the figure faces +Z, side A is +X (the figure's left).
 import { torsoDir, frontDir, chestOf } from '../rig.js';
 import * as P from '../props.js';
-import { FRONT, L, ON_FLOOR, SIDE, add, norm, rad, sh } from '../pose-kit.js';
+import { FRONT, L, ON_FLOOR, OVERHAND, SIDE, add, norm, rad, sh } from '../pose-kit.js';
 
 const TAU = Math.PI * 2;
 const UPPER = 0.3; // real limb lengths of the rig
@@ -187,10 +187,12 @@ export const HOME_LOWER_ANIMS = {
         headLean: -90,
         foot: [0.15, 0.086, 0.45],
         knee: [0, 1, 0],
-        hand: [0.05, c[1], c[2]],
+        // A hand over the outside of each head keeps the dumbbell from rolling.
+        hand: [0.168, c[1], c[2]],
         elbow: [1, -0.3, 0],
-        gripR: 0.0135,
-        curl: 0.9,
+        handFwd: norm(add(frontDir(lean), torsoDir(lean), -0.7)),
+        handPalm: [-1, 0, 0],
+        hold: 'cup',
       };
     },
     props: (pts) => P.db(P.midpoint(pts.haA, pts.haB), [1, 0, 0]),

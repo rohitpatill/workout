@@ -1,7 +1,7 @@
 // Home upper-body batch: floor pulls, towel curl, wall work, two dumbbell floor moves, open book.
 // Units are metres, Y is up, the figure faces +Z, side A is +X (the figure's left).
 import * as P from '../props.js';
-import { FRONT, L, ON_FLOOR, QUARTER, SIDE, add, norm, plankBody, rad, sh } from '../pose-kit.js';
+import { CUP_X, FRONT, L, ON_FLOOR, QUARTER, SIDE, add, cupDb, cupHands, norm, plankBody, rad, sh } from '../pose-kit.js';
 
 const UPPER = 0.3; // real limb lengths of the rig
 const FORE = 0.27;
@@ -236,14 +236,13 @@ export const HOME_UPPER_ANIMS = {
       const z = S[2] - r * Math.sin(psi);
       return {
         ...SUPINE,
-        handA: [0.04, y, z],
-        handB: [-0.04, y, z],
-        elbowA: [1, 0.3, 0],
-        elbowB: [-1, 0.3, 0],
-        gripR: 0.014,
+        hand: [CUP_X, y, z],
+        elbow: [1, 0.3, 0],
+        // Palms against the underside of the top head; the dumbbell tips back with the arms.
+        ...cupHands(psi * 0.65),
       };
     },
-    props: (pts) => P.db(P.midpoint(pts.haA, pts.haB), [0, 1, 0]),
+    props: (pts, t) => cupDb(pts, rad(L(76, -10, t)) * 0.65),
   },
 
   // Lying on the back, dumbbells in both hands, arms open like wings. t = 0 arms open, t = 1 hands together above the chest.

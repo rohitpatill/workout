@@ -15,7 +15,7 @@ import { CONDITIONING_ANIMS } from './animations/conditioning.js';
 import { HOME_LOWER_ANIMS } from './animations/home-lower.js';
 import { HOME_UPPER_ANIMS } from './animations/home-upper.js';
 import { STRETCH_ANIMS } from './animations/stretches.js';
-import { FRONT, L, ON_FLOOR, QUARTER, SEATED_FEET, SIDE, add, allFours, armFK, norm, plankBody, rad, sh } from './pose-kit.js';
+import { CUP_X, FRONT, L, ON_FLOOR, OVERHAND, QUARTER, SEATED_FEET, SIDE, UNDERHAND, add, allFours, armFK, cupDb, cupHands, norm, plankBody, rad, sh } from './pose-kit.js';
 
 function curl(t, { lean = 0, pelvis = [0, 0.95, 0], upper = [0.06, -1, 0.03], from = 8, to = 140 }) {
   const a = rad(L(from, to, t));
@@ -462,13 +462,22 @@ const GYM = {
       const pelvis = L([0, 0.5, -0.24], [0, 0.95, 0], t);
       const lean = L(26, 3, t);
       const c = chestOf(pelvis, lean);
-      const hand = add(add(c, frontDir(lean), 0.22), torsoDir(lean), -0.12);
-      return { pelvis, lean, headLean: lean * 0.3, foot: [0.2, 0.086, 0], knee: [0.4, 0, 1], toe: [0.3, 0, 1], hand: [0.07, hand[1], hand[2]], elbow: [0.5, -1, 0], curl: 0.6 };
+      // The palms cup the sides and underside of the top head, fingers up, forearms under the
+      // weight and elbows in. The dumbbell hangs from the hands close to the chest.
+      const hand = add(add(c, frontDir(lean), 0.18), torsoDir(lean), -0.01);
+      return {
+        pelvis,
+        lean,
+        headLean: lean * 0.3,
+        foot: [0.2, 0.086, 0],
+        knee: [0.4, 0, 1],
+        toe: [0.3, 0, 1],
+        hand: [CUP_X, hand[1], hand[2]],
+        elbow: [0.2, -1, 0.1],
+        ...cupHands(),
+      };
     },
-    props: (pts) => {
-      const m = P.midpoint(pts.haA, pts.haB);
-      return P.db([m[0], m[1] + 0.02, m[2]], [0, 1, 0]);
-    },
+    props: (pts) => cupDb(pts),
   },
 
   lyingLegCurl: {

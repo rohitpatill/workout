@@ -126,7 +126,7 @@ export const BATCH = {
       unit: 'kg',
       cue: ['Pull over your chest', 'Lower behind your head'],
       steps: [
-        'Lie on your back on the floor with your knees bent and feet flat. Hold one dumbbell in both hands above your chest, elbows slightly bent.',
+        'Lie on your back on the floor with your knees bent and feet flat. Hold one dumbbell above your chest with both palms against the underside of its top head, the handle hanging between your hands, elbows slightly bent.',
         'Keep your ribs down and your stomach lightly tight.',
         'Lower the dumbbell in a wide arc back over your head until it is just above the floor, keeping your elbows slightly bent.',
         'Pull it back in the same arc until it is above your chest.',

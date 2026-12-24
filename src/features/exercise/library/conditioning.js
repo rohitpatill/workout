@@ -158,7 +158,7 @@ export const BATCH = {
       unit: 'kg',
       cue: ['Straighten arms', 'Lower behind head'],
       steps: [
-        'Stand tall with your feet hip-width apart, holding one dumbbell upright in both hands.',
+        'Stand tall with your feet hip-width apart. Hold one dumbbell upright by its top head: both palms flat against the underside, the handle hanging between your hands.',
         'Lower the dumbbell behind your head by bending your elbows, keeping them pointing up beside your ears.',
         'Straighten your arms to press the dumbbell overhead.',
         'Lower back down slowly with your upper arms staying still.',
