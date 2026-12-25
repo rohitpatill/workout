@@ -152,5 +152,11 @@ const diet = n.insights({ days: fed, today: '2026-12-08', meals, targets, hlOf, 
 eq(diet.find((i) => i.id === 'protein'), { id: 'protein', tone: 'good', text: 'Protein target reached on 5 of the last 7 days.' }, 'protein days at 90% of target');
 eq(diet.find((i) => i.id === 'water'), { id: 'water', tone: 'good', text: 'Water target reached on 7 of the last 7 days.' }, 'a full week of water');
 
+// A set that looks mistyped and has not been checked counts as done, but not its numbers.
+const typed = (extra) => ({ '2026-12-01': { sets: { press: [{ w: 50, r: 10, done: true }] } }, '2026-12-08': { sets: { press: [{ w: 50, r: 10, done: true }, { w: 500, r: 10, done: true, ...extra }] } } });
+eq([a.recentBests(typed({ odd: true }), '2026-12-01').length, a.sessions(typed({ odd: true })).at(-1).volume, a.sessions(typed({ odd: true })).at(-1).sets], [0, 500, 2], 'an unchecked mistake is no best and no volume');
+eq(a.recentBests(typed({ sure: true }), '2026-12-01')[0]?.value, 500, 'a confirmed set is a best');
+eq(n.sessionRecap({ '2026-12-08': { sets: { press: [{ w: 500, r: 10, done: true, odd: true }] } } }, '2026-12-08').exercises, [], 'a recap of nothing but an unchecked set');
+
 console.log(`analytics checks: ${run}, failures: ${failed}`);
 process.exitCode = failed ? 1 : 0;
