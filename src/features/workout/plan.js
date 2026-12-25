@@ -14,6 +14,8 @@ export const hasPlan = () => !!plan;
 export const days = () => plan?.days ?? [];
 export const warmup = () => plan?.warmup ?? [];
 export const notes = () => plan?.notes ?? [];
+/** Whether this plan's cool-down stretches change every week (see generator/stretches.js). */
+export const weeklyStretches = () => plan?.stretches === 'weekly';
 export const dayByDow = (dow) => days().find((d) => d.dow === dow);
 export const dayById = (id) => days().find((d) => d.id === id);
 

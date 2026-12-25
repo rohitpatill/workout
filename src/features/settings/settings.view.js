@@ -6,7 +6,11 @@ import { dateKey, exportData, importData } from '../../shared/store.js';
 import { pref, setPref } from '../../shared/prefs.js';
 import { install, installState, onInstallChange } from '../../shared/install.js';
 import { ICON, esc } from '../../shared/ui.js';
-import { NAME_MAX, authEnabled, currentProfile, displayName, isAdmin, setDisplayName, signOut } from '../auth/auth.js';
+import { activePlanInfo } from '../workout/plans.api.js';
+import { hasPlan, weeklyStretches } from '../workout/plan.js';
+import { setWeeklyStretches } from '../generator/generate.js';
+import { fitnessProfile } from '../onboarding/onboarding.api.js';
+import { NAME_MAX, authEnabled,  currentProfile, displayName, isAdmin, setDisplayName, signOut, user } from '../auth/auth.js';
 
 // One line describing where the person's logs are, for the Backup card.
 function syncLine() {
@@ -34,6 +38,8 @@ const toggle = (name, title, text) => `
 export function settingsView(root) {
   let message = '';
   let nameMessage = '';
+  let stretchMessage = '';
+  let changing = false;
   const paint = () => {
     const [installTitle, installText, installButton] = INSTALL[installState()];
     const me = authEnabled ? currentProfile() : null;
@@ -54,6 +60,15 @@ export function settingsView(root) {
           : ''
       }
       ${authEnabled ? `<a class="card link" href="#/profile"><div class="row"><div><h3>Your profile</h3><p class="small muted">Goal, schedule, equipment, injuries and food. Change your answers any time.</p></div>${ICON.chev}</div></a>` : ''}
+      ${
+        // Only for a plan built from the profile. Custom and original plans are the person's own.
+        hasPlan() && activePlanInfo()?.source === 'generated' && fitnessProfile()
+          ? `<div class="card"><h3>Your plan</h3>
+              <div class="row setting"><span class="grow"><b>New stretches every week</b><span class="small muted">Changes only the cool-down stretches of your plan, chosen for your injuries and level. Your exercises, sets and weights stay exactly the same.</span></span>
+                <button class="switch" role="switch" data-a="stretches" aria-checked="${weeklyStretches()}" aria-label="New stretches every week" ${changing ? 'disabled' : ''}><i></i></button></div>
+              ${stretchMessage ? `<p class="small" role="status">${esc(stretchMessage)}</p>` : ''}</div>`
+          : ''
+      }
       <div class="card"><h3>${installTitle}</h3><p class="small muted">${installText}</p>${installButton}</div>
       <div class="card">
         <h3>During a workout</h3>
@@ -79,6 +94,21 @@ export function settingsView(root) {
     window.scrollTo(0, y);
   };
 
+  const changeStretches = async () => {
+    const on = !weeklyStretches();
+    changing = true;
+    repaint();
+    try {
+      await setWeeklyStretches(user().id, on);
+      stretchMessage = on ? 'Done. This week’s stretches are in your workouts now.' : 'Done. Your plan is back to its own stretches.';
+    } catch (err) {
+      stretchMessage = navigator.onLine ? `Could not change it: ${err.message}` : 'No connection. Try again when you are back online.';
+    }
+    changing = false;
+    if (!closed) repaint();
+  };
+  let closed = false;
+
   root.onclick = (e) => {
     const figure = e.target.closest('[data-figure]');
     if (figure) {
@@ -96,6 +126,7 @@ export function settingsView(root) {
     if (a === 'back') history.length > 1 ? history.back() : (location.hash = '#/progress');
     else if (a === 'install') install();
     else if (a === 'sync') syncNow();
+    else if (a === 'stretches') changeStretches();
     else if (a === 'signout') signOut();
     else if (a === 'export') {
       const url = URL.createObjectURL(new Blob([exportData()], { type: 'application/json' }));
@@ -136,6 +167,7 @@ export function settingsView(root) {
   });
   const stopInstall = onInstallChange(repaint);
   return () => {
+    closed = true;
     stopSync();
     stopInstall();
     root.onclick = root.onchange = root.onsubmit = null;

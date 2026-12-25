@@ -1,9 +1,10 @@
-import { days, warmup, notes, dayById, hasPlan } from './plan.js';
+import { days, warmup, notes, dayById, hasPlan, weeklyStretches } from './plan.js';
 import { exerciseInfo } from '../exercise/exercise-info.js';
 import { dateKey, doneCount, lastSets } from '../../shared/store.js';
 import { trainedDates } from '../analytics/analytics.data.js';
 import { loadLabel } from './coach.js';
 import { itemsOn } from './swap.data.js';
+import { activePlanInfo } from './plans.api.js';
 import { ICON, esc } from '../../shared/ui.js';
 import { WEEK } from '../plans/plan-draft.js';
 
@@ -67,5 +68,6 @@ export function dayView(root, [id]) {
       const items = todays.filter((it) => (it.part ?? 'main') === part);
       return items.length ? `<h3>${title}</h3><div class="card list">${items.map((it, i) => exRow(it, day.id, date, i + 1)).join('')}</div>` : '';
     }).join('')}
+    ${todays.some((it) => it.part === 'cool') && activePlanInfo()?.source === 'generated' && !weeklyStretches() ? '<p class="small muted">Same stretches every time? <a class="accent" href="#/settings">Turn on new stretches every week</a> in Settings.</p>' : ''}
     ${trainedDates().includes(date) ? '<a class="btn wide" href="#/recap">See today’s recap</a>' : ''}`;
 }

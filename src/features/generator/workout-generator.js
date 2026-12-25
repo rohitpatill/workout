@@ -470,5 +470,6 @@ export function generateWorkout(a) {
   }
   // A day with no strength exercise at all is dropped rather than left as stretches only.
   const kept = days.filter((d) => d.strength > 0).map(({ strength: _strength, ...d }) => d);
-  return { version: GENERATOR_VERSION, warmup, days: kept, notes: notes(a, kept), loads };
+  // stretches: the cool-downs saved here are the starting set; stretches.js changes them weekly.
+  return { version: GENERATOR_VERSION, stretches: 'weekly', warmup, days: kept, notes: notes(a, kept), loads };
 }

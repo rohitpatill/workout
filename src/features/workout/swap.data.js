@@ -3,6 +3,8 @@
 import { dateKey, dayLog, peekDay, save } from '../../shared/store.js';
 import { fitnessProfile } from '../onboarding/onboarding.api.js';
 import { followingOriginalPlan } from './plans.api.js';
+import { weekNumber, withWeeklyStretches } from '../generator/stretches.js';
+import { days, weeklyStretches } from './plan.js';
 import { alternatives, applySwaps } from './swap.js';
 
 export const swapsOn = (date = dateKey()) => peekDay(date)?.swaps ?? {};
@@ -12,8 +14,11 @@ export const swapsOn = (date = dateKey()) => peekDay(date)?.swaps ?? {};
 const PARTS = ['main', 'cardio', 'cool'];
 const partOf = (item) => PARTS.indexOf(item.part ?? 'main');
 
+// The day as planned for that date: only a plan marked for it gets the week's stretches.
+const plannedOn = (day, date) => (day && weeklyStretches() ? withWeeklyStretches(day.items, fitnessProfile(), weekNumber(date), days().indexOf(day)) : (day?.items ?? []));
+
 /** The day's items as they are being done on that date, in order. */
-export const itemsOn = (day, date = dateKey()) => applySwaps(day?.items ?? [], swapsOn(date)).sort((a, b) => partOf(a) - partOf(b));
+export const itemsOn = (day, date = dateKey()) => applySwaps(plannedOn(day, date), swapsOn(date)).sort((a, b) => partOf(a) - partOf(b));
 
 /** Swaps `from` (an exercise in the plan) for `to` on that date; no `to` undoes the swap. */
 export function setSwap(date, from, to) {
@@ -28,7 +33,7 @@ export function setSwap(date, from, to) {
 /** What can stand in for an exercise of this day today. */
 export function swapChoices(exId, day, date = dateKey()) {
   const answers = fitnessProfile();
-  const taken = [...(day?.items ?? []).map((i) => i.ex), ...Object.values(swapsOn(date))];
+  const taken = [...plannedOn(day, date).map((i) => i.ex), ...Object.values(swapsOn(date))];
   // The original plan was written around a lower-back history, so its choices say when
   // they load the lower back.
   const injuries = answers?.injuries ?? (followingOriginalPlan() ? [{ area: 'lower_back' }] : []);

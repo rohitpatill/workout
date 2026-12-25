@@ -1,6 +1,7 @@
 // Turns onboarding answers into a saved plan. Each user has at most one generated plan; it
 // is rebuilt in place when they ask for it. Original and custom plans are never touched.
-import { activatePlan, createPlan, loadPlans, plansFresh, savedPlans, updatePlan } from '../workout/plans.api.js';
+import { activatePlan, activePlanInfo, createPlan, getPlan, loadPlans, plansFresh, savedPlans, updatePlan } from '../workout/plans.api.js';
+import { WEEKLY } from './stretches.js';
 import { GENERATOR_VERSION, generateWorkout } from './workout-generator.js';
 
 export const GENERATED_NAME = 'Plan from my profile';
@@ -30,6 +31,18 @@ export async function upgradeGeneratedPlan(userId, answers) {
   if (!existing || !answers || existing.version >= GENERATOR_VERSION) return false;
   await saveGeneratedPlan(userId, answers);
   return true;
+}
+
+/**
+ * Turns weekly stretches on or off for the plan in use, which must be one built from the
+ * profile. Only that one mark changes: every exercise, set and weight stays as saved.
+ */
+export async function setWeeklyStretches(userId, on) {
+  const info = activePlanInfo();
+  const plan = info?.source === 'generated' ? await getPlan(info.id) : null;
+  if (plan?.source !== 'generated') throw new Error('This works only with the plan built from your profile.');
+  const { stretches: _was, ...data } = plan.data;
+  await updatePlan(userId, plan.id, { name: plan.name, data: on ? { ...data, stretches: WEEKLY } : data });
 }
 
 /**
