@@ -7,8 +7,9 @@ import { BATCH as conditioning } from './conditioning.js';
 import { BATCH as homeLower } from './home-lower.js';
 import { BATCH as homeUpper } from './home-upper.js';
 import { BATCH as stretches } from './stretches.js';
+import { BATCH as stretchesMore } from './stretches-more.js';
 
-const BATCHES = [bodyweight, conditioning, stretches, homeUpper, homeLower, barbell];
+const BATCHES = [bodyweight, conditioning, stretches, homeUpper, homeLower, barbell, stretchesMore];
 
 const merged = (key) => Object.assign({}, ...BATCHES.map((b) => b[key] ?? {}));
 

@@ -123,21 +123,21 @@ export const traitsOf = (exId) => TRAITS[exId] ?? null;
 // How an exercise is done. Rules for health conditions, age and body size use these.
 const TAGGED = {
   // lying flat on the back
-  supine: ['barbell-bench-press', 'flat-db-press', 'db-floor-press', 'db-floor-fly', 'db-pullover', 'hip-thrust', 'glute-bridge', 'single-leg-glute-bridge', 'db-glute-bridge', 'hamstring-walkout', 'dead-bug', 'crunch', 'bicycle-crunch', 'lying-leg-raise', 'knee-to-chest', 'figure-four-stretch', 'lying-hamstring-stretch'],
+  supine: ['barbell-bench-press', 'flat-db-press', 'db-floor-press', 'db-floor-fly', 'db-pullover', 'hip-thrust', 'glute-bridge', 'single-leg-glute-bridge', 'db-glute-bridge', 'hamstring-walkout', 'dead-bug', 'crunch', 'bicycle-crunch', 'lying-leg-raise', 'knee-to-chest', 'figure-four-stretch', 'lying-hamstring-stretch', 'lying-twist'],
   // lying face down, or the belly pressed against a pad
-  prone: ['prone-w-raise', 'prone-lat-pull', 'reverse-snow-angel', 'superman', 'cobra-stretch', 'lying-leg-curl', 'back-extension', 'chest-supported-row'],
+  prone: ['prone-w-raise', 'prone-lat-pull', 'reverse-snow-angel', 'superman', 'cobra-stretch', 'lying-leg-curl', 'back-extension', 'chest-supported-row', 'pigeon-stretch'],
   // both feet leave the floor
   impact: ['jumping-jack', 'high-knees'],
   // drives the heart rate up fast
   intense: ['mountain-climber', 'jumping-jack', 'high-knees'],
   // the head goes below the heart, or drops and rises a long way each rep
-  head_down: ['pike-push-up', 'back-extension', 'child-pose', 'good-morning', 'rdl', 'db-romanian-deadlift', 'barbell-deadlift'],
+  head_down: ['pike-push-up', 'back-extension', 'child-pose', 'good-morning', 'rdl', 'db-romanian-deadlift', 'barbell-deadlift', 'wide-leg-fold', 'thread-the-needle'],
   // hanging from, or held up by, the arms
   hang: ['hanging-knee-raise', 'dips', 'pull-up'],
   // hard on the abdominal wall
   belly_load: ['crunch', 'bicycle-crunch', 'lying-leg-raise', 'hanging-knee-raise', 'plank', 'mountain-climber', 'push-up', 'close-push-up', 'pike-push-up', 'superman'],
   // a fall is possible
-  balance: ['bulgarian-split-squat', 'step-up', 'reverse-lunge', 'standing-quad-stretch', 'high-knees'],
+  balance: ['bulgarian-split-squat', 'step-up', 'reverse-lunge', 'standing-quad-stretch', 'high-knees', 'low-lunge-twist', 'deep-squat-hold'],
   // the arms carry most of the bodyweight
   body_lift: ['pull-up', 'push-up', 'close-push-up', 'pike-push-up', 'dips', 'bench-dip', 'hanging-knee-raise', 'mountain-climber'],
 };

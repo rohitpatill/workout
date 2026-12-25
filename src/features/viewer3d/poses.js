@@ -15,6 +15,7 @@ import { CONDITIONING_ANIMS } from './animations/conditioning.js';
 import { HOME_LOWER_ANIMS } from './animations/home-lower.js';
 import { HOME_UPPER_ANIMS } from './animations/home-upper.js';
 import { STRETCH_ANIMS } from './animations/stretches.js';
+import { MORE_STRETCH_ANIMS } from './animations/stretches-more.js';
 import { CUP_X, FRONT, L, ON_FLOOR, OVERHAND, QUARTER, SEATED_FEET, SIDE, UNDERHAND, add, allFours, armFK, cupDb, cupHands, norm, plankBody, rad, sh } from './pose-kit.js';
 
 function curl(t, { lean = 0, pelvis = [0, 0.95, 0], upper = [0.06, -1, 0.03], from = 8, to = 140 }) {
@@ -942,4 +943,4 @@ const GYM = {
   },
 };
 
-export const ANIMS = { ...GYM, ...BODYWEIGHT_ANIMS, ...CONDITIONING_ANIMS, ...STRETCH_ANIMS, ...HOME_UPPER_ANIMS, ...HOME_LOWER_ANIMS, ...BARBELL_ANIMS };
+export const ANIMS = { ...GYM, ...BODYWEIGHT_ANIMS, ...CONDITIONING_ANIMS, ...STRETCH_ANIMS, ...MORE_STRETCH_ANIMS, ...HOME_UPPER_ANIMS, ...HOME_LOWER_ANIMS, ...BARBELL_ANIMS };
