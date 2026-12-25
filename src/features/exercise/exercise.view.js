@@ -51,8 +51,8 @@ export function exerciseView(root, [id], query) {
   const unit = ex.unit ?? 'kg';
   const fields = FIELDS[unit];
   // Enough earlier sessions for the coach to tell a bad day from a trend.
-  const sessions = lastSessions(id, date, 8, { warm });
-  const last = sessions[0] ?? null;
+  let sessions = lastSessions(id, date, 8, { warm });
+  let last = sessions[0] ?? null;
   // The original plan was written around a lower-back history.
   const injuries = fitnessProfile()?.injuries ?? (followingOriginalPlan() ? [{ area: 'lower_back' }] : []);
   const coaching = { careful: needsCare(id, fitnessProfile(), injuries), grow: !warm && unit !== 'min' && isTraining(id) };
@@ -145,11 +145,44 @@ export function exerciseView(root, [id], query) {
     const s = last?.sets[Math.min(i, last.sets.length - 1)];
     return s?.[key] ?? '';
   };
+  const lastText = () => last.sets.map((s) => (unit === 'kg' ? `${s.w ?? '–'}×${s.r ?? '–'}` : (s.r ?? '–'))).join(', ');
+  // A wrong number noticed at the next session can still be put right.
+  let editingLast = false;
+  const pastRows = () =>
+    `<div class="past"><p class="small muted">Correct what you logged on ${fmtShort(last.date)}.</p>${last.sets
+      .map((s, j) => `<div class="set"><span class="setn">${j + 1}</span>${fields.map(([key, label, step]) => `<label><input type="number" inputmode="decimal" step="${step}" min="0" data-past="${j}" data-k="${key}" value="${s[key] ?? ''}" /><span>${label}</span></label>`).join('')}</div>`)
+      .join('')}</div>`;
+  const correctPast = (input) => {
+    const v = parseFloat(input.value);
+    const j = Number(input.dataset.past);
+    if (Number.isNaN(v)) {
+      input.value = last.sets[j][input.dataset.k] ?? '';
+      return;
+    }
+    const log = dayLog(last.date);
+    const list = (warm && log.warm?.[id]) || log.sets[id];
+    const s = list.filter((x) => x.done)[j];
+    s[input.dataset.k] = v;
+    // Judged against the sessions before it.
+    delete s.odd;
+    delete s.sure;
+    if (checkSet(id, item, sessions.slice(1), s)) s.odd = true;
+    save();
+    readPast();
+    logger.querySelector('.last').textContent = lastText();
+    clearTimeout(adviceTimer);
+    adviceTimer = setTimeout(paintAdvice, 300);
+  };
+  const readPast = () => {
+    sessions = lastSessions(id, date, 8, { warm });
+    last = sessions[0] ?? null;
+  };
   const paintLogger = () => {
     const saved = savedSets();
     const n = rows();
     logger.innerHTML = `
-      <div class="row"><h3>Log your sets</h3><span class="small muted">${last ? `Last time (${fmtShort(last.date)}): ${last.sets.map((s) => (unit === 'kg' ? `${s.w ?? '–'}×${s.r ?? '–'}` : (s.r ?? '–'))).join(', ')}` : 'First session'}</span></div>
+      <div class="row"><h3>Log your sets</h3><span class="small muted">${last ? `Last time (${fmtShort(last.date)}): <span class="last">${lastText()}</span> <button class="link" data-a="past" aria-expanded="${editingLast}">${editingLast ? 'Close' : 'Edit'}</button>` : 'First session'}</span></div>
+      ${editingLast ? pastRows() : ''}
       <p class="coach" hidden></p>
       ${Array.from({ length: n }, (_, i) => {
         const s = saved[i] ?? {};
@@ -307,6 +340,9 @@ export function exerciseView(root, [id], query) {
         announce(before);
         showNext();
       }
+    } else if (a === 'past') {
+      editingLast = !editingLast;
+      paintLogger();
     } else if (a === 'fix' || a === 'sure') {
       const s = setAt(Number(btn.closest('.ask').dataset.ask));
       const before = bestToday();
@@ -322,6 +358,10 @@ export function exerciseView(root, [id], query) {
   root.onchange = (e) => {
     const input = e.target.closest('.set input');
     if (!input) return;
+    if (input.dataset.past) {
+      correctPast(input);
+      return;
+    }
     const s = setAt(Number(input.closest('.set').dataset.i));
     const v = parseFloat(input.value);
     const before = bestToday();
@@ -353,6 +393,9 @@ export function exerciseView(root, [id], query) {
     root.onclick = root.onchange = null;
   };
   // New data from another device only touches the set list; the demo keeps playing.
-  cleanup.refresh = paintLogger;
+  cleanup.refresh = () => {
+    readPast();
+    paintLogger();
+  };
   return cleanup;
 }
