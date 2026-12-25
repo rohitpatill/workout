@@ -8,7 +8,7 @@ import { toast } from '../../shared/toast.js';
 import { keepAwake } from '../../shared/awake.js';
 import { bestLabel, trainedDates } from '../analytics/analytics.data.js';
 import { sessionRecap } from '../analytics/insights.js';
-import { coach, needsCare, repRange } from '../workout/coach.js';
+import { checkSet, coach, needsCare, repRange } from '../workout/coach.js';
 import { isTraining } from './exercise-meta.js';
 import { fitnessProfile } from '../onboarding/onboarding.api.js';
 import { followingOriginalPlan } from '../workout/plans.api.js';
@@ -117,6 +117,7 @@ export function exerciseView(root, [id], query) {
   // exercise is opened. Until it arrives the controls act on this stand-in.
   let viewer = { hasGrip: () => false, setPlaying() {}, setSpeed() {}, setView() {}, zoom() {}, setFull() {}, dispose() {} };
   let closed = false;
+  let adviceTimer = null;
   const openViewer = ({ createViewer }) => {
     if (closed) return;
     viewer.dispose();
@@ -147,25 +148,68 @@ export function exerciseView(root, [id], query) {
   const paintLogger = () => {
     const saved = savedSets();
     const n = rows();
+    logger.innerHTML = `
+      <div class="row"><h3>Log your sets</h3><span class="small muted">${last ? `Last time (${fmtShort(last.date)}): ${last.sets.map((s) => (unit === 'kg' ? `${s.w ?? '–'}×${s.r ?? '–'}` : (s.r ?? '–'))).join(', ')}` : 'First session'}</span></div>
+      <p class="coach" hidden></p>
+      ${Array.from({ length: n }, (_, i) => {
+        const s = saved[i] ?? {};
+        return `<p class="hint" data-hint="${i}" hidden></p><div class="set ${s.done ? 'done' : ''}" data-i="${i}">
+          <span class="setn">${i + 1}</span>
+          ${fields.map(([key, label, step]) => `<label><input type="number" inputmode="decimal" step="${step}" min="0" data-k="${key}" value="${s[key] ?? ''}" /><span>${label}</span></label>`).join('')}
+          <button class="tick" data-a="done" aria-label="Mark set ${i + 1} done" aria-pressed="${!!s.done}">${ICON.check}</button>
+        </div><div class="ask" data-ask="${i}" hidden></div>`;
+      }).join('')}
+      ${idx >= 0 && saved.length >= n && saved.every((s) => s?.done) ? onward('wide onward') : ''}
+      <button class="btn ghost small" data-a="add">+ Add set</button>`;
+    paintAdvice();
+  };
+  const setText = (s) => (unit === 'kg' ? `${s.w ?? '–'} kg × ${s.r ?? '–'}` : String(s.r ?? '–'));
+  // The coach's part of the list: what to aim for, why, and a question about any entry that
+  // looks mistyped. It is filled in without rebuilding the rows, so correcting a number
+  // changes the advice for the next set while the person is still in the list.
+  const paintAdvice = () => {
+    const saved = savedSets();
+    const n = rows();
     const plan = coach(id, item, sessions, saved, n, date, coaching);
     const range = repRange(item.reps);
     let current = saved.findIndex((s) => !s?.done);
     if (current < 0) current = saved.length;
-    logger.innerHTML = `
-      <div class="row"><h3>Log your sets</h3><span class="small muted">${last ? `Last time (${fmtShort(last.date)}): ${last.sets.map((s) => (unit === 'kg' ? `${s.w ?? '–'}×${s.r ?? '–'}` : (s.r ?? '–'))).join(', ')}` : 'First session'}</span></div>
-      ${plan.header ? `<p class="coach">${esc(plan.header)}</p>` : ''}
-      ${Array.from({ length: n }, (_, i) => {
-        const s = saved[i] ?? {};
-        const ph = (key) => (key === 'w' ? (plan.sets[i]?.w ?? '') : plan.sets[i]?.r || ghost(i, key) || (unit === 'kg' && range ? (range[0] === range[1] ? range[0] : `${range[0]}–${range[1]}`) : ''));
-        const hint = i === current && i < n ? plan.sets[i]?.hint : '';
-        return `${hint ? `<p class="hint">${esc(hint)}</p>` : ''}<div class="set ${s.done ? 'done' : ''}" data-i="${i}">
-          <span class="setn">${i + 1}</span>
-          ${fields.map(([key, label, step]) => `<label><input type="number" inputmode="decimal" step="${step}" min="0" data-k="${key}" value="${s[key] ?? ''}" placeholder="${ph(key)}" /><span>${label}</span></label>`).join('')}
-          <button class="tick" data-a="done" aria-label="Mark set ${i + 1} done" aria-pressed="${!!s.done}">${ICON.check}</button>
-        </div>`;
-      }).join('')}
-      ${idx >= 0 && current >= n ? onward('wide onward') : ''}
-      <button class="btn ghost small" data-a="add">+ Add set</button>`;
+    const show = (el, html) => {
+      if (!el) return;
+      el.hidden = !html;
+      if (el.innerHTML !== html) el.innerHTML = html;
+    };
+    show(logger.querySelector('.coach'), esc(plan.header));
+    for (let i = 0; i < n; i++) {
+      const aim = plan.sets[i] ?? {};
+      for (const input of logger.querySelectorAll(`.set[data-i="${i}"] input`)) {
+        const key = input.dataset.k;
+        input.placeholder = key === 'w' ? (aim.w ?? '') : aim.r || ghost(i, key) || (unit === 'kg' && range ? (range[0] === range[1] ? range[0] : `${range[0]}–${range[1]}`) : '');
+      }
+      show(logger.querySelector(`[data-hint="${i}"]`), i === current ? esc(aim.hint ?? '') : '');
+      const s = saved[i];
+      const fix = s?.odd ? checkSet(id, item, sessions, s)?.fix : null;
+      show(
+        logger.querySelector(`[data-ask="${i}"]`),
+        s?.odd
+          ? `<p>Is ${esc(setText(s))} right? It is far from your usual, so it does not count until you check it.</p><div class="row gap">${fix ? `<button class="btn small" data-a="fix">Change to ${esc(setText(fix))}</button>` : ''}<button class="btn ghost small" data-a="sure">Yes, it is right</button></div>`
+          : '',
+      );
+    }
+  };
+  // Marks an entry that looks like a typing mistake, so that it neither steers the coach nor
+  // becomes a best before the person has looked at it (analytics.js skips it too).
+  const judge = (s) => {
+    if (s.done && checkSet(id, item, sessions, s)) s.odd = true;
+    else delete s.odd;
+  };
+  // Tells the person when what they just did changed today's best, up or back down.
+  const announce = (before, corrected) => {
+    const best = bestToday();
+    const [now, was] = [best && bestLabel(best)[0], before && bestLabel(before)[0]];
+    if (now === was) return;
+    if (now && !(corrected && was)) toast(`New best: ${now} (was ${bestLabel(best)[1]})`);
+    else if (corrected) toast(now ? `Corrected. Today’s best is ${now}` : 'Corrected. That set is no longer a new best');
   };
   // After a set is ticked, the next one (or the way onward) must not be left behind the rest
   // timer or below the screen.
@@ -254,15 +298,25 @@ export function exerciseView(root, [id], query) {
       }
       const before = bestToday();
       s.done = !s.done;
+      judge(s);
       save();
       paintLogger();
       if (!s.done) stopRest();
       else {
         startRest(item.rest);
-        const best = bestToday();
-        if (best && bestLabel(best)[0] !== (before && bestLabel(before)[0])) toast(`New best: ${bestLabel(best)[0]} (was ${bestLabel(best)[1]})`);
+        announce(before);
         showNext();
       }
+    } else if (a === 'fix' || a === 'sure') {
+      const s = setAt(Number(btn.closest('.ask').dataset.ask));
+      const before = bestToday();
+      const fix = a === 'fix' && checkSet(id, item, sessions, s)?.fix;
+      if (fix) Object.assign(s, fix);
+      else s.sure = true;
+      judge(s);
+      save();
+      paintLogger();
+      announce(before);
     }
   };
   root.onchange = (e) => {
@@ -270,9 +324,16 @@ export function exerciseView(root, [id], query) {
     if (!input) return;
     const s = setAt(Number(input.closest('.set').dataset.i));
     const v = parseFloat(input.value);
+    const before = bestToday();
     if (Number.isNaN(v)) delete s[input.dataset.k];
     else s[input.dataset.k] = v;
+    delete s.sure;
+    judge(s);
     save();
+    if (s.done) announce(before, true);
+    // A moment later, so nothing moves under a finger already on its way to a button.
+    clearTimeout(adviceTimer);
+    adviceTimer = setTimeout(paintAdvice, 300);
   };
 
   // A number still being typed is saved if the phone hides or closes the app.
@@ -284,6 +345,7 @@ export function exerciseView(root, [id], query) {
 
   const cleanup = () => {
     closed = true;
+    clearTimeout(adviceTimer);
     document.removeEventListener('visibilitychange', keepTyped);
     keepAwake(false);
     document.body.classList.remove('noscroll');

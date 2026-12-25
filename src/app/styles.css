@@ -492,6 +492,17 @@ body.noscroll {
   color: var(--accent);
   padding-left: 30px;
 }
+.ask {
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #2a1f12;
+  box-shadow: inset 3px 0 0 #e8b04a;
+  font-size: 14px;
+}
+.ask .row {
+  justify-content: flex-start;
+  margin-top: 8px;
+}
 .set {
   display: flex;
   align-items: center;

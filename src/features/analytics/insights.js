@@ -184,9 +184,10 @@ export function weekReport(days, body, week, { planned = 0, meals = [], targets 
 export function sessionRecap(days, date) {
   const today = dayDetail(days, [], date, []);
   if (!today.sets) return null;
-  const exercises = today.exercises.map(({ ex, sets }) => {
+  const exercises = today.exercises.flatMap(({ ex, sets }) => {
     const { measure, points } = exerciseHistory(days, ex);
     const now = points.find((p) => p.date === date);
+    if (!now) return [];
     const earlier = points.filter((p) => p.date < date);
     const prev = earlier.at(-1) ?? null;
     const bestBefore = bestOf(earlier);

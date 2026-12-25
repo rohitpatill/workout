@@ -4,6 +4,8 @@
 //
 // Only sets ticked as done count. A set's volume is weight x reps, counted only when both
 // were entered; bodyweight and timed sets add to the set count but not to the volume.
+// A set marked `odd` looks like a typing mistake the person has not checked yet: it counts
+// as a set done, but its numbers are left out of the volume and can never be a best.
 
 const pad = (n) => String(n).padStart(2, '0');
 export const toKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -21,7 +23,7 @@ export function weekOf(dateKey) {
   return key(d);
 }
 
-export const doneSets = (log) => Object.entries(log?.sets ?? {}).flatMap(([ex, sets]) => (sets ?? []).filter((s) => s?.done).map((s) => ({ ex, w: Number(s.w) || 0, r: Number(s.r) || 0 })));
+export const doneSets = (log) => Object.entries(log?.sets ?? {}).flatMap(([ex, sets]) => (sets ?? []).filter((s) => s?.done).map((s) => (s.odd ? { ex, w: 0, r: 0 } : { ex, w: Number(s.w) || 0, r: Number(s.r) || 0 })));
 
 /** One record per day that has at least one done set, oldest first. */
 export function sessions(days) {
@@ -125,7 +127,7 @@ export function setsByGroup(days, from, to, groups) {
 export function exerciseHistory(days, exId) {
   const points = [];
   for (const date of Object.keys(days ?? {}).sort()) {
-    const sets = (days[date].sets?.[exId] ?? []).filter((s) => s?.done).map((s) => ({ w: Number(s.w) || 0, r: Number(s.r) || 0 }));
+    const sets = (days[date].sets?.[exId] ?? []).filter((s) => s?.done && !s.odd).map((s) => ({ w: Number(s.w) || 0, r: Number(s.r) || 0 }));
     if (!sets.length) continue;
     const top = sets.reduce((best, s) => (s.w > best.w || (s.w === best.w && s.r > best.r) ? s : best), sets[0]);
     points.push({ date, sets: sets.length, topW: top.w, topR: top.r, bestReps: Math.max(...sets.map((s) => s.r)), volume: sets.reduce((sum, s) => sum + s.w * s.r, 0) });
