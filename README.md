@@ -39,7 +39,7 @@ Without `.env.local` the app runs as a single local user with no sign-in.
 
 ## Data
 
-Everything a person records (sets, meals, water, body measurements) is written to the browser's `localStorage` first, so the app works with no connection. With accounts on, `shared/sync.js` uploads changes to the account in the background and downloads changes made on other devices. A day is one record; if two devices change the same day, the last one to upload wins. Without accounts the data stays on the device; Export on the Progress tab makes a backup.
+Everything a person records (sets, meals, water, body measurements) is written to the browser's `localStorage` first, so the app works with no connection. With accounts on, `shared/sync.js` uploads changes to the account in the background and downloads changes made on other devices. A day changed on two devices is merged, so sets logged on either one are kept. Without accounts the data stays on the device; Export on the Progress tab makes a backup.
 
 ## Project structure
 
