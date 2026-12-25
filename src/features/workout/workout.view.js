@@ -42,7 +42,7 @@ const SECTIONS = [
 const exRow = (item, dayId, date, n, warm = false) => {
   const ex = exerciseInfo(item.ex);
   const done = Math.min(item.sets, doneCount(date, item.ex, { warm }));
-  const load = loadLabel(item.ex, lastSets(item.ex, date, { warm }));
+  const load = loadLabel(item.ex, lastSets(item.ex, date, { warm }), item.reps);
   return `
     <a class="ex-row" href="#/ex/${item.ex}?d=${warm ? `warmup&day=${dayId}` : dayId}">
       <span class="num ${done >= item.sets ? 'done' : ''}">${done >= item.sets ? ICON.check : n}</span>

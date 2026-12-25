@@ -8,7 +8,10 @@ import { toast } from '../../shared/toast.js';
 import { keepAwake } from '../../shared/awake.js';
 import { bestLabel, trainedDates } from '../analytics/analytics.data.js';
 import { sessionRecap } from '../analytics/insights.js';
-import { coach, repRange } from '../workout/coach.js';
+import { coach, needsCare, repRange } from '../workout/coach.js';
+import { isTraining } from './exercise-meta.js';
+import { fitnessProfile } from '../onboarding/onboarding.api.js';
+import { followingOriginalPlan } from '../workout/plans.api.js';
 import { ICON, esc, fmtShort } from '../../shared/ui.js';
 
 // Which inputs a set row shows, by exercise unit.
@@ -47,8 +50,12 @@ export function exerciseView(root, [id], query) {
   const canSwap = choices.length > 0 || !!item.from;
   const unit = ex.unit ?? 'kg';
   const fields = FIELDS[unit];
-  const sessions = lastSessions(id, date, 2, { warm });
+  // Enough earlier sessions for the coach to tell a bad day from a trend.
+  const sessions = lastSessions(id, date, 8, { warm });
   const last = sessions[0] ?? null;
+  // The original plan was written around a lower-back history.
+  const injuries = fitnessProfile()?.injuries ?? (followingOriginalPlan() ? [{ area: 'lower_back' }] : []);
+  const coaching = { careful: needsCare(id, fitnessProfile(), injuries), grow: !warm && unit !== 'min' && isTraining(id) };
 
   // Where the person goes after this exercise; shown under the sets once they are all done.
   const onward = (cls = '') =>
@@ -140,7 +147,7 @@ export function exerciseView(root, [id], query) {
   const paintLogger = () => {
     const saved = savedSets();
     const n = rows();
-    const plan = coach(id, item, sessions, saved, n, date);
+    const plan = coach(id, item, sessions, saved, n, date, coaching);
     const range = repRange(item.reps);
     let current = saved.findIndex((s) => !s?.done);
     if (current < 0) current = saved.length;
