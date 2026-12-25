@@ -18,6 +18,32 @@ export const chestOf = (pelvis, lean) => {
   return [pelvis[0], pelvis[1] + d[1] * BODY.torso, pelvis[2] + d[2] * BODY.torso];
 };
 
+/**
+ * How far the upper body is bent sideways and turned against the hips, as rotations of a
+ * standing, forward-facing body. part is 0 at the hips and 1 at the shoulders. Null when
+ * the pose keeps the trunk straight, which most do.
+ *   side   degrees toward side A (+X); negative toward B
+ *   twist  degrees the chest turns toward side A
+ *   headSide, headTurn   the same for the head, on top of what the trunk does
+ */
+export function trunkBend(pose, part, { head = false } = {}) {
+  const side = (pose.side ?? 0) * part + (head ? (pose.headSide ?? 0) : 0);
+  const twist = (pose.twist ?? 0) * part + (head ? (pose.headTurn ?? 0) : 0);
+  if (!side && !twist) return null;
+  return new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), rad(-side)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rad(twist)));
+}
+// Up, front and side A of a body part leaning by lean and then bent.
+const partFrame = (lean, bend) => {
+  const Rl = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), rad(lean));
+  if (bend) Rl.multiply(bend);
+  return { up: new THREE.Vector3(0, 1, 0).applyQuaternion(Rl), front: new THREE.Vector3(0, 0, 1).applyQuaternion(Rl), left: new THREE.Vector3(1, 0, 0).applyQuaternion(Rl) };
+};
+/** Which way the chest and the head face: { up, front, left } each. */
+export const trunkFrames = (pose) => ({
+  chest: partFrame(pose.lean ?? 0, trunkBend(pose, 1)),
+  head: partFrame(pose.headLean ?? pose.lean ?? 0, trunkBend(pose, 1, { head: true })),
+});
+
 const DEFAULTS = {
   pelvis: [0, 0.95, 0],
   lean: 0,
@@ -56,13 +82,21 @@ export function solve(pose) {
   const dir = v3(torsoDir(q.lean));
   const front = v3(frontDir(q.lean));
   const pelvis = v3(q.pelvis);
-  const chest = pelvis.clone().addScaledVector(dir, BODY.torso);
+  let chest = pelvis.clone().addScaledVector(dir, BODY.torso);
   const mid = pelvis.clone().addScaledVector(dir, BODY.torso / 2).addScaledVector(front, q.arch);
-  const head = chest.clone().addScaledVector(v3(torsoDir(q.headLean ?? q.lean)), BODY.head);
+  const bent = q.side || q.twist || q.headSide || q.headTurn ? trunkFrames(q) : null;
+  if (bent) {
+    // The lower half of the spine follows the hips more, the upper half the shoulders.
+    const low = partFrame(q.lean, trunkBend(q, 0.3)).up;
+    const high = partFrame(q.lean, trunkBend(q, 0.85)).up;
+    mid.copy(pelvis).addScaledVector(low, BODY.torso / 2).addScaledVector(front, q.arch);
+    chest = mid.clone().addScaledVector(high, BODY.torso / 2);
+  }
+  const head = chest.clone().addScaledVector(bent ? bent.head.up : v3(torsoDir(q.headLean ?? q.lean)), BODY.head);
   const pts = { pelvis, chest, mid, head };
   for (const [key, s] of [['A', 1], ['B', -1]]) {
     const pick = (name) => q[name + key] ?? (s > 0 ? q[name] : mirror(q[name]));
-    const sh = chest.clone().add(new THREE.Vector3(s * BODY.shoulderW, 0, 0));
+    const sh = bent ? chest.clone().addScaledVector(bent.chest.left, s * BODY.shoulderW) : chest.clone().add(new THREE.Vector3(s * BODY.shoulderW, 0, 0));
     const hip = pelvis.clone().add(new THREE.Vector3(s * BODY.hipW, 0, 0));
     const arm = ik(sh, v3(pick('hand')), BODY.upper, BODY.fore, v3(pick('elbow')));
     const leg = ik(hip, v3(pick('foot')), BODY.thigh, BODY.shin, v3(pick('knee')));

@@ -19,7 +19,7 @@ A second checker makes sure the pose is one a human body can get into:
 node scripts/check-anatomy.mjs src/features/viewer3d/animations/<batch>.js
 ```
 
-It measures every joint at nine points of the movement against end-of-range limits: how far the upper arm goes behind or across the body, which way the elbow and knee fold, wrist bend and forearm rotation (when `handFwd` / `handPalm` are set), hip, ankle and neck angles, and hands or knees passing through the torso, head or other leg. The torso of the figure does not bend or twist, so a movement that needs spine rotation (an open book, a bicycle crunch) has to stay inside what the shoulders and hips can do on their own. If a rule is wrong for one exercise, list its code in the animation: `anatomyOk: ['wrist-ext']`, with a comment saying why. `npm run check:poses` runs both checkers, and the hand checker below, on every animation.
+It measures every joint at nine points of the movement against end-of-range limits: how far the upper arm goes behind or across the body, which way the elbow and knee fold, wrist bend and forearm rotation (when `handFwd` / `handPalm` are set), hip, ankle and neck angles, and hands or knees passing through the torso, head or other leg. The torso does not round forward, so a deep fold may need `anatomyOk: ['hip-flex']`; it bends sideways and twists only when the pose sets `side` or `twist`. If a rule is wrong for one exercise, list its code in the animation: `anatomyOk: ['wrist-ext']`, with a comment saying why. `npm run check:poses` runs both checkers, and the hand checker below, on every animation.
 
 ```bash
 node scripts/check-hands.mjs --only <name>
@@ -33,7 +33,7 @@ It puts the pose on both 3D figures and checks that the hands really hold the eq
 - Standing: hip joints at `y = 0.95` (the `pelvis` point is midway between them), shoulders at `y ≈ 1.43`, top of head `1.81`, ankle joints at `y = 0.086` when the sole is flat.
 - Shoulders are `0.2` either side of centre, hips `0.11`.
 - **Arm reach is 0.57** from shoulder to the centre of the palm. **Leg reach is 0.89** from hip to ankle. A target further away than that cannot be reached; closer and the elbow or knee bends.
-- The torso is 0.5 long from `pelvis` to the shoulder line and does not bend, apart from `arch`.
+- The torso is 0.5 long from `pelvis` to the shoulder line and does not bend, apart from `arch`, `side` and `twist`.
 
 ## A pose
 
@@ -45,6 +45,8 @@ It puts the pose on both 3D figures and checks that the hands really hold the eq
 | `lean` | Torso angle in degrees in the forward-back plane. `0` upright, `+90` horizontal face down, `-90` lying on the back with the head toward -Z. The shoulder line is at `pelvis + 0.5 * [0, cos(lean), sin(lean)]`. |
 | `arch` | Small spine curve in metres, `-0.08` to `0.05` (cat-cow uses it). |
 | `headLean` | Angle of the neck and head, same convention as `lean`. Defaults to `lean`. Use it to keep the head looking sensibly (for example `-90` to keep the head flat when the hips lift in a bridge). |
+| `side`, `twist` | Bend the trunk sideways (degrees, positive toward side A, the figure's left; at most 35) and turn the chest against the hips (positive toward side A; at most 50). The hips stay put. Get the shoulders with `solve({ pelvis, lean, side, twist })` from `rig.js` (`.shA`, `.shB`), not with `sh()`. |
+| `headSide`, `headTurn` | The same for the head, on top of what the trunk does. |
 | `hand: [x, y, z]` | Where the centre of the palm goes. Given for side A and mirrored to B. |
 | `elbow: [x, y, z]` | A direction (not a position) the elbow points toward. `[0, 0, -1]` = elbows back, `[1, 0, 0]` = elbows out to the side, `[0, -1, 0]` = elbows down. Mirrored. |
 | `foot: [x, y, z]` | Where the **ankle joint** goes. Standing flat: `y = 0.086`. Mirrored. |

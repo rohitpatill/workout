@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import * as THREE from 'three';
 
-const { solve, torsoDir, frontDir } = await import(new URL('../src/features/viewer3d/rig.js', import.meta.url).href);
+const { solve, torsoDir, frontDir, trunkFrames } = await import(new URL('../src/features/viewer3d/rig.js', import.meta.url).href);
 
 const args = process.argv.slice(2);
 const file = args.find((x) => !x.startsWith('--'));
@@ -46,6 +46,14 @@ function checkPose(pose, t, warn) {
   const right = new THREE.Vector3(1, 0, 0);
   const at = `t=${t}`;
 
+  // ----- trunk: sideways bend and rotation of the spine, and of the neck on top of it -----
+  const { side = 0, twist = 0, headSide = 0, headTurn = 0 } = pose;
+  if (Math.abs(side) > 35) warn('trunk-side', `trunk bent ${Math.abs(side).toFixed(0)}° sideways (limit 35) at ${at}`);
+  if (Math.abs(twist) > 50) warn('trunk-twist', `chest turned ${Math.abs(twist).toFixed(0)}° against the hips (limit 50) at ${at}`);
+  if (Math.abs(headSide) > 45) warn('neck-side', `head tilted ${Math.abs(headSide).toFixed(0)}° sideways (limit 45) at ${at}`);
+  if (Math.abs(headTurn) > 75) warn('neck-turn', `head turned ${Math.abs(headTurn).toFixed(0)}° (limit 75) at ${at}`);
+  const { chest } = trunkFrames(pose); // the shoulders move in the chest's own frame
+
   // ----- neck -----
   const neck = (pose.headLean ?? lean) - lean;
   if (neck > 62) warn('neck-flex', `head bent ${neck.toFixed(0)}° forward of the torso (limit 60) at ${at}`);
@@ -61,9 +69,10 @@ function checkPose(pose, t, warn) {
     const f = H.clone().sub(E).normalize();
 
     // ----- shoulder: where the upper arm points, in the chest's own frame -----
-    const uOut = u.dot(out);
-    const uFwd = u.dot(front);
-    const uUp = u.dot(up);
+    const chestOut = chest.left.clone().multiplyScalar(s);
+    const uOut = u.dot(chestOut);
+    const uFwd = u.dot(chest.front);
+    const uUp = u.dot(chest.up);
     if (uUp <= 0.2 && uFwd < -0.94) warn('shoulder-ext', `arm ${key}: upper arm ${deg(Math.asin(Math.min(1, -uFwd))).toFixed(0)}° behind the body (limit 70) at ${at}`);
     if (uUp > 0.2 && uFwd < -0.71) warn('shoulder-back', `arm ${key}: raised upper arm ${deg(Math.asin(Math.min(1, -uFwd))).toFixed(0)}° behind the shoulder line (limit 45) at ${at}`);
     if (uFwd < 0.15 && uOut < -0.3) warn('shoulder-cross', `arm ${key}: upper arm crosses the body without being in front of it at ${at}`);
@@ -75,10 +84,10 @@ function checkPose(pose, t, warn) {
     if (elbow > 60 && elbow < 165) {
       // Which way the forearm leaves the upper arm tells how far the upper arm is rotated.
       const b = f.clone().addScaledVector(u, -f.dot(u)).normalize();
-      if (uUp < -0.5 && b.dot(front) < -0.35 && b.dot(out) > -0.3) warn('arm-twist', `arm ${key}: with the arm by the side the forearm bends backward and outward at ${at}`);
-      else if (uOut > 0.6 && b.dot(front) < -0.55) warn('arm-twist', `arm ${key}: with the arm out to the side the forearm bends backward at ${at}`);
-      else if (uFwd > 0.6 && b.dot(up) < -0.6) warn('arm-twist', `arm ${key}: with the arm in front the forearm bends toward the feet side (elbow turned over) at ${at}`);
-      else if (uUp > 0.6 && b.dot(out) > 0.6) warn('arm-twist', `arm ${key}: with the arm overhead the forearm bends away from the head at ${at}`);
+      if (uUp < -0.5 && b.dot(chest.front) < -0.35 && b.dot(chestOut) > -0.3) warn('arm-twist', `arm ${key}: with the arm by the side the forearm bends backward and outward at ${at}`);
+      else if (uOut > 0.6 && b.dot(chest.front) < -0.55) warn('arm-twist', `arm ${key}: with the arm out to the side the forearm bends backward at ${at}`);
+      else if (uFwd > 0.6 && b.dot(chest.up) < -0.6) warn('arm-twist', `arm ${key}: with the arm in front the forearm bends toward the feet side (elbow turned over) at ${at}`);
+      else if (uUp > 0.6 && b.dot(chestOut) > 0.6) warn('arm-twist', `arm ${key}: with the arm overhead the forearm bends away from the head at ${at}`);
     }
 
     // ----- wrist (only when the hand direction is set by the pose) -----

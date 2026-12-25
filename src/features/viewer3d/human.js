@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { torsoDir, frontDir } from './rig.js';
+import { torsoDir, frontDir, solve, trunkBend } from './rig.js';
 import { closeChain, solidsNear } from './hand-fit.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -448,13 +448,25 @@ export class Human {
     const R3 = frameRot(Y, X, dirUp, X);
     const R2 = Rp.clone().slerp(R3, 0.5);
     const Rh = frameRot(Y, X, headDir, X);
+    const R1 = Rp.clone();
+    if (q.side || q.twist || q.headSide || q.headTurn) {
+      // Spread along the spine, so the trunk curves instead of folding at one joint.
+      const bend = (R, part, opts) => R.multiply(trunkBend(q, part, opts) ?? new THREE.Quaternion());
+      bend(R1, 0.25);
+      bend(R2, 0.6);
+      bend(R3, 1);
+      bend(Rh, 1, { head: true });
+      dirUp.copy(Y).applyQuaternion(R3);
+      headDir.copy(Y).applyQuaternion(Rh);
+      chest.copy(v3(solve(q).chest));
+    }
     const Rn = R3.clone().slerp(Rh, 0.5);
 
     W.root = rest.root.q;
     pos.root = rest.root.p;
     this._setWorld('pelvis', Rp);
     pos.pelvis = R0('pelvis').clone().sub(dims.hipMid).applyQuaternion(Rp).add(pelvisPt);
-    this._setWorld('spine_01', Rp);
+    this._setWorld('spine_01', R1);
     this._setWorld('spine_02', R2);
     this._setWorld('spine_03', R3);
     this._setWorld('neck_01', Rn);
