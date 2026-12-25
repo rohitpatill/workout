@@ -38,6 +38,9 @@ three.js, Supabase). It is live and used by real people.
 
 - Never change a custom plan or the original built-in plan, not even one weight.
   New generator features apply only to plans built from onboarding.
+- Plans people already have from onboarding do not change by themselves either: offer new
+  content as an option they turn on, touching only that part. Do not raise
+  `GENERATOR_VERSION` without asking, because that rebuilds their plans.
 
 ## Secrets
 
